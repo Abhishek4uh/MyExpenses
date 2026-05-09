@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -80,6 +79,7 @@ import com.example.myexpenses.core.ui.theme.SerifFamily
 import com.example.myexpenses.core.ui.theme.TextFaint
 import com.example.myexpenses.core.ui.theme.TextMuted
 import com.example.myexpenses.core.ui.theme.TextPrimary
+import com.example.myexpenses.feature.export.presentation.ExportReportScreen
 import androidx.compose.ui.platform.LocalLocale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,6 +88,13 @@ fun SettingsDetailScreen(
     settingsKey: String,
     onNavigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()){
+
+    // Export report owns its own Scaffold + FAB, so render it full-bleed
+    // instead of inside SettingsDetailScreen's scrolling content column.
+    if (settingsKey == "export_pdf") {
+        ExportReportScreen(onNavigateBack = onNavigateBack)
+        return
+    }
 
     val context = LocalContext.current
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
@@ -104,7 +111,6 @@ fun SettingsDetailScreen(
         "profile" -> "Edit Profile"
         "notifications" -> "Reminders"
         "categories" -> "Categories"
-        "export_pdf" -> "Export PDF"
         "export_csv" -> "Export CSV"
         "about" -> "About App"
         else -> "Settings"
@@ -163,11 +169,6 @@ fun SettingsDetailScreen(
                 )
                 "categories" -> CategoriesContent(
                     stats = viewModel.categoryStats.collectAsStateWithLifecycle().value,
-                )
-                "export_pdf" -> ExportComingSoon(
-                    icon = { Icon(Icons.Rounded.PictureAsPdf, null, tint = AppColors.Expense, modifier = Modifier.size(48.dp)) },
-                    title = "PDF Export",
-                    description = "Export your expense reports as beautifully formatted PDFs. Available in the next update."
                 )
                 "export_csv" -> ExportComingSoon(
                     icon = { Icon(Icons.Rounded.TableChart, null, tint = AppColors.Income, modifier = Modifier.size(48.dp)) },
@@ -260,8 +261,7 @@ private fun ProfileEditContent(currentName: String, onSave: (String) -> Unit) {
 private fun NotificationsContent(
     enabled: Boolean,
     onToggle: (Boolean) -> Unit,
-    onTestNotification: () -> Unit,
-) {
+    onTestNotification: () -> Unit){
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             "Stay on top of your finances with daily reminders to log expenses. " +
@@ -288,8 +288,7 @@ private fun NotificationsContent(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Accents.Amber.copy(alpha = 0.5f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Accents.Amber)
-            ) {
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Accents.Amber)) {
                 Text("Send test notification", style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -311,13 +310,11 @@ private fun ReminderToggleCard(
                 .fillMaxWidth()
                 .padding(20.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            verticalAlignment = Alignment.CenterVertically){
             Row(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
+                modifier = Modifier.weight(1f)) {
                 Text(emoji, fontSize = 28.sp)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(title, style = MaterialTheme.typography.titleSmall, color = AppColors.TextPrimary)
@@ -383,13 +380,11 @@ private fun CategoryStatCard(stat: CategoryStatRow) {
                 .fillMaxWidth()
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+            verticalAlignment = Alignment.CenterVertically) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
+                modifier = Modifier.weight(1f)) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -397,8 +392,7 @@ private fun CategoryStatCard(stat: CategoryStatRow) {
                             color = Color(stat.category.colorHex.toColorInt()).copy(alpha = 0.2f),
                             shape = CircleShape
                         ),
-                    contentAlignment = Alignment.Center
-                ) {
+                    contentAlignment = Alignment.Center) {
                     Text(stat.category.emoji, fontSize = 20.sp)
                 }
 
@@ -437,8 +431,7 @@ private fun ExportComingSoon(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 32.dp)
-    ) {
+            .padding(vertical = 32.dp)){
         icon()
         Text(title, style = MaterialTheme.typography.titleLarge, color = AppColors.TextPrimary, fontWeight = FontWeight.Bold)
         Text(
@@ -450,8 +443,7 @@ private fun ExportComingSoon(
         Spacer(Modifier.height(8.dp))
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = AppColors.PrimaryContainer
-        ) {
+            color = AppColors.PrimaryContainer){
             Text(
                 "Coming Soon",
                 style = MaterialTheme.typography.labelLarge,
@@ -485,8 +477,7 @@ private fun InfoCard(title: String, value: String) {
             .background(AppColors.SurfaceCard, RoundedCornerShape(14.dp))
             .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+        verticalAlignment = Alignment.CenterVertically){
         Text(title, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary)
         Text(value, style = MaterialTheme.typography.titleSmall, color = AppColors.TextPrimary, fontWeight = FontWeight.SemiBold)
     }
@@ -499,8 +490,7 @@ private fun ComingSoonContent() {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 64.dp)
-    ) {
+            .padding(vertical = 64.dp)){
         Text("🚧", fontSize = 48.sp)
         Spacer(Modifier.height(12.dp))
         Text("Coming Soon", style = MaterialTheme.typography.titleLarge, color = AppColors.TextPrimary, fontWeight = FontWeight.Bold)

@@ -27,8 +27,6 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            applicationIdSuffix = ".release"
-            versionNameSuffix = "-release"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
