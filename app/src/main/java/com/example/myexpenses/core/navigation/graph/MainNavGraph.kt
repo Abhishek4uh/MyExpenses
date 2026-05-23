@@ -7,7 +7,6 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.navDeepLink
 import com.example.myexpenses.core.navigation.route.Graph
 import com.example.myexpenses.core.navigation.route.Tab
-import com.example.myexpenses.feature.about.presentation.AboutScreen
 import com.example.myexpenses.feature.analytics.presentation.InsightsScreen
 import com.example.myexpenses.feature.home.presentation.HomeScreen
 import com.example.myexpenses.feature.settings.presentation.SettingsScreen
@@ -35,7 +34,8 @@ import com.example.myexpenses.feature.settings.presentation.SettingsScreen
 fun NavGraphBuilder.homeTabGraph(
     innerNavController: NavHostController,
     onNavigateToDetail: (transactionId: String) -> Unit,
-    onNavigateToAllTransactions: () -> Unit){
+    onNavigateToAllTransactions: () -> Unit,
+    onNavigateToEditProfile: () -> Unit){
     navigation(
         route = Graph.HomeTab.route,
         startDestination = Tab.Home.route) {
@@ -49,7 +49,8 @@ fun NavGraphBuilder.homeTabGraph(
                 onNavigateToAllTransactions = onNavigateToAllTransactions,
                 onNavigateToSettings = {
                     innerNavController.navigate(Tab.Settings.route)
-                }
+                },
+                onNavigateToEditProfile = onNavigateToEditProfile,
             )
         }
     }
@@ -95,22 +96,3 @@ fun NavGraphBuilder.settingsTabGraph(
     }
 }
 
-//─── About Tab Graph ──────────────────────────────────────────────────────────
-
-fun NavGraphBuilder.aboutTabGraph(
-    innerNavController: NavHostController,
-    onNavigateToDetail: () -> Unit){
-    navigation(
-        route = Graph.AboutTab.route,
-        startDestination = Tab.About.route){
-        composable(
-            route = Tab.About.route,
-            deepLinks = listOf(navDeepLink {
-                uriPattern = Tab.About.deepLink
-            })){
-            AboutScreen(
-                onNavigateToDetail = onNavigateToDetail
-            )
-        }
-    }
-}

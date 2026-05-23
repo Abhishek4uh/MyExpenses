@@ -52,6 +52,12 @@ data class DayBarData(
 )
 
 data class InsightsState(
+    // True until the first emission from the data flow arrives. Used by child
+    // components (e.g. BreakdownCard) to suppress empty-state placeholders
+    // during the initial compose-before-data window — otherwise the first
+    // visit to this tab briefly flashes the "📊 Add an expense to see this"
+    // placeholder before real data lands a frame or two later.
+    val isLoading: Boolean = true,
     val range: InsightsRange = InsightsRange.Month.current(),
     val periodLabel: String = "",
     val canGoBack: Boolean = false,
@@ -219,6 +225,7 @@ private fun buildState(
     }
 
     return InsightsState(
+        isLoading        = false,
         range            = range,
         periodLabel      = range.displayLabel(),
         canGoBack        = range.canGoBack(onboardingDate),

@@ -1,8 +1,7 @@
 package com.example.myexpenses.feature.main.presentation
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
-import com.example.myexpenses.core.navigation.graph.aboutTabGraph
 import com.example.myexpenses.core.navigation.graph.analyticsTabGraph
 import com.example.myexpenses.core.navigation.graph.homeTabGraph
 import com.example.myexpenses.core.navigation.graph.settingsTabGraph
@@ -43,17 +41,18 @@ fun MainScreen(rootNavController: NavHostController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.Background)
-    ) {
+            .background(AppColors.Background)){
         InnerNavHost(
             innerNavController = innerNavController,
             rootNavController = rootNavController,
             modifier = Modifier.fillMaxSize(),
         )
         BottomNavBar(
-            navController = innerNavController,
-            onTabSelected = { item -> innerNavController.navigateToTab(item) },
             modifier = Modifier.align(Alignment.BottomCenter),
+            navController = innerNavController,
+            onTabSelected = {item ->
+                innerNavController.navigateToTab(item)
+            }
         )
     }
 }
@@ -68,18 +67,16 @@ private fun InnerNavHost(
         navController = innerNavController,
         startDestination = Graph.HomeTab.route,
         modifier = modifier.background(BgBase),
-        enterTransition = {
-            fadeIn(animationSpec = tween(220))
-        },
-        exitTransition = {
-            fadeOut(animationSpec = tween(220))
-        },
-        popEnterTransition = {
-            fadeIn(animationSpec = tween(220))
-        },
-        popExitTransition = {
-            fadeOut(animationSpec = tween(220))
-        }){
+        // Tab switches snap instantly — no enter/exit transitions. The 220ms
+        // cross-fade we had before caused a visible "flash" on the first visit
+        // to a tab: during the fade-through, the just-composed screen hadn't
+        // rendered content yet, so the NavHost's BgBase bled through at the
+        // alpha cross-over. Snap kills the bleed and feels snappier — which is
+        // also the standard pattern for bottom-nav tabs (Material, iOS, etc).
+        enterTransition = { EnterTransition.None },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { ExitTransition.None }) {
         homeTabGraph(
             innerNavController = innerNavController,
             onNavigateToDetail = { id ->
@@ -87,6 +84,12 @@ private fun InnerNavHost(
             },
             onNavigateToAllTransactions = {
                 rootNavController.navigateToDetail(TopLevel.AllTransactions.route)
+            },
+            onNavigateToEditProfile = {
+                // Profile edit lives at root level as SettingsDetail("profile") —
+                // same destination the Settings screen routes to. Reused so we
+                // don't end up with two implementations to keep in sync.
+                rootNavController.navigateToDetail(TopLevel.SettingsDetail.createRoute("profile"))
             },
         )
 
@@ -101,13 +104,6 @@ private fun InnerNavHost(
             innerNavController = innerNavController,
             onNavigateToDetail = { key ->
                 rootNavController.navigateToDetail(TopLevel.SettingsDetail.createRoute(key))
-            }
-        )
-
-        aboutTabGraph(
-            innerNavController = innerNavController,
-            onNavigateToDetail = {
-                rootNavController.navigateToDetail(TopLevel.AboutDetail.route)
             }
         )
     }

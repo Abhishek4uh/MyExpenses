@@ -7,6 +7,7 @@ import com.example.myexpenses.core.common.MonthlyAggregate
 import com.example.myexpenses.core.common.PendingSmsTransaction
 import com.example.myexpenses.core.common.Transaction
 import com.example.myexpenses.core.common.TransactionType
+import com.example.myexpenses.widget.WidgetUpdateManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
@@ -16,19 +17,29 @@ import javax.inject.Singleton
 @Singleton
 class TransactionRepositoryImpl @Inject constructor(
     private val transactionDao: TransactionDao,
-    private val pendingSmsDao: PendingSmsDao) : TransactionRepository {
+    private val pendingSmsDao: PendingSmsDao,
+    private val widgetUpdateManager: WidgetUpdateManager,
+) : TransactionRepository {
 
-    override suspend fun insertTransaction(transaction: Transaction) =
+    override suspend fun insertTransaction(transaction: Transaction) {
         transactionDao.insert(transaction.toEntity())
+        widgetUpdateManager.update()
+    }
 
-    override suspend fun updateTransaction(transaction: Transaction) =
+    override suspend fun updateTransaction(transaction: Transaction) {
         transactionDao.update(transaction.toEntity())
+        widgetUpdateManager.update()
+    }
 
-    override suspend fun deleteTransaction(id: String) =
+    override suspend fun deleteTransaction(id: String) {
         transactionDao.deleteById(id)
+        widgetUpdateManager.update()
+    }
 
-    override suspend fun deleteAllTransactions() =
+    override suspend fun deleteAllTransactions() {
         transactionDao.deleteAll()
+        widgetUpdateManager.update()
+    }
 
     override fun getTransactionById(id: String): Flow<Transaction?> =
         transactionDao.getById(id).map { it?.toDomain() }

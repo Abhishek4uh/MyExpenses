@@ -127,4 +127,9 @@ dependencies {
     //Window Size
     implementation(libs.material.adaptive)
     implementation(libs.androidx.compose.material3)
+
+    //Glance (AppWidget) + WorkManager — powers home-screen widget
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
+    implementation(libs.work.runtime.ktx)
 }

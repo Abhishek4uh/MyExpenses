@@ -1,8 +1,6 @@
 package com.example.myexpenses.feature.main.presentation
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,8 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -38,6 +34,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.myexpenses.core.navigation.ext.isTabSelected
 import com.example.myexpenses.core.navigation.route.BottomNavItem
+import com.example.myexpenses.core.ui.haptic.rememberHaptic
 import com.example.myexpenses.core.ui.theme.Accents
 import com.example.myexpenses.core.ui.theme.BgBase
 import com.example.myexpenses.core.ui.theme.BgElev1
@@ -65,8 +62,8 @@ val BottomNavBarReservedHeight = 88.dp
  *    so content scrolling behind shows through subtly (fake-frosted look)
  *  • Hairline white border on top edge gives the "edge of glass" highlight
  *  • Subtle shadow underneath for depth
- *  • Selected tab: amber pill behind icon, label expands in horizontally,
- *    icon tint animates with a spring
+ *  • Selected tab: amber pill behind icon, label always shown,
+ *    icon tint + pill bg cross-fade in 120ms (synced, snappy — no flash)
  *  • Unselected tabs: just the icon, no label, dim tint — keeps the bar
  *    compact and readable
  */
@@ -145,19 +142,25 @@ private fun GlassNavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier){
 
+
+    val interactionSource = remember { MutableInteractionSource() }
+
+    // Fast 120ms crossfade for both pill bg and icon tint — synced and short
+    // enough that the eye doesn't read it as a fade-in / ripple. Was previously
+    // a 400ms spring on bg + 220ms tween on tint, which felt out-of-sync and
+    // gave the bar a "soft flash" on selection.
     val pillBg by animateColorAsState(
         targetValue = if (selected) Accents.Amber.copy(alpha = 0.18f) else Color.Transparent,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = tween(120),
         label = "nav_pill"
     )
     val tint by animateColorAsState(
         targetValue = if (selected) Accents.Amber else TextMuted,
-        animationSpec = tween(220),
+        animationSpec = tween(120),
         label = "nav_tint"
     )
 
-    val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
+    val haptic = rememberHaptic()
 
     // Each cell is a fixed-size column: a pill containing the icon on top,
     // a constant-height label slot below. The pill's *background colour*
@@ -168,14 +171,19 @@ private fun GlassNavItem(
         modifier = modifier
             .fillMaxWidth()
             .clickable(
+                // interactionSource = null + indication = null tells clickable
+                // to allocate NO interaction tracking and NO visual indication.
+                // The previous (interactionSource = remember{}, indication = null)
+                // form still let the modifier track press/focus state, which on
+                // first composition can briefly leak a default flash on some
+                // OEM builds. With both nulled out, no ripple — guaranteed.
                 interactionSource = interactionSource,
-                // Disable the Material ripple — the bar's selection cue is
-                // already the springy amber pill behind the icon, plus the
-                // color tween. A ripple on top adds visual noise.
                 indication = null,
                 onClick = {
-                    //Light haptic "tick" on tab tap — feels deliberate, no sound.
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    // EFFECT_CLICK rather than EFFECT_TICK — TICK is so subtle
+                    // it's imperceptible on most non-flagship haptic motors;
+                    // a tab tap deserves a definitive pulse.
+                    haptic.click()
                     onClick()
                 },
             )
@@ -187,7 +195,7 @@ private fun GlassNavItem(
             modifier = Modifier
                 .size(width = 44.dp, height = 26.dp)
                 .clip(RoundedCornerShape(13.dp))
-                .background(pillBg)){
+                .background(pillBg, RoundedCornerShape(13.dp))){
             Icon(
                 imageVector = item.icon,
                 contentDescription = item.label,

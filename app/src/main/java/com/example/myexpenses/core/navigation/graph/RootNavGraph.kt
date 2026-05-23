@@ -20,7 +20,6 @@ import com.example.myexpenses.core.ui.theme.BgBase
 import com.example.myexpenses.core.navigation.route.Args
 import com.example.myexpenses.core.navigation.route.Graph
 import com.example.myexpenses.core.navigation.route.TopLevel
-import com.example.myexpenses.feature.about.presentation.AboutDetailScreen
 import com.example.myexpenses.feature.analytics.presentation.CategoryDetailScreen
 import com.example.myexpenses.feature.home.presentation.AllTransactionsScreen
 import com.example.myexpenses.feature.home.presentation.HomeDetailScreen
@@ -191,18 +190,6 @@ fun RootNavGraph(
             val key = backStackEntry.arguments?.getString(Args.SETTINGS_KEY) ?: return@composable
             SettingsDetailScreen(
                 settingsKey = key,
-                onNavigateBack = {
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        composable(
-            route = TopLevel.AboutDetail.route,
-            deepLinks = listOf(navDeepLink {
-                uriPattern = TopLevel.AboutDetail.deepLink
-            })){
-            AboutDetailScreen(
                 onNavigateBack = {
                     navController.popBackStack()
                 }

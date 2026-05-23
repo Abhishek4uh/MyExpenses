@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.TableRows
@@ -67,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.myexpenses.core.ui.haptic.rememberHaptic
 import com.example.myexpenses.core.ui.theme.Accents
 import com.example.myexpenses.core.ui.theme.BgBase
 import com.example.myexpenses.core.ui.theme.BgElev1
@@ -80,6 +83,8 @@ import com.example.myexpenses.core.ui.theme.TextMuted
 import com.example.myexpenses.core.ui.theme.TextPrimary
 import com.example.myexpenses.core.ui.theme.TextTertiary
 import com.example.myexpenses.feature.main.presentation.BottomNavBarReservedHeight
+import com.example.myexpenses.widget.WidgetPinService
+import com.example.myexpenses.widget.WidgetVariant
 import android.provider.Settings as SystemSettings
 
 @Composable
@@ -88,6 +93,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()){
 
     val context = LocalContext.current
+    val haptic = rememberHaptic()
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val firstLetter = prefs.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
 
@@ -115,6 +121,9 @@ fun SettingsScreen(
         if (granted) viewModel.toggleReminders(true)
     }
 
+    // ── Widget chooser ───────────────────────────────────────────────────────
+    var showWidgetChooser by remember { mutableStateOf(false) }
+
     // ── Delete confirmation ──────────────────────────────────────────────────
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val bottomBarInset = BottomNavBarReservedHeight +
@@ -134,7 +143,11 @@ fun SettingsScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { showSmsRationale = false; smsPermissionLauncher.launch(Manifest.permission.READ_SMS) },
+                    onClick = {
+                        haptic.click()
+                        showSmsRationale = false
+                        smsPermissionLauncher.launch(Manifest.permission.READ_SMS)
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = Accents.Amber, contentColor = BgBase),
                     shape = RoundedCornerShape(10.dp)
                 ) { Text("Allow", fontFamily = InterFamily) }
@@ -161,6 +174,7 @@ fun SettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        haptic.click()
                         showRemindersRationale = false
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             remindersPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -180,6 +194,37 @@ fun SettingsScreen(
         )
     }
 
+    if (showWidgetChooser) {
+        WidgetChooserDialog(
+            onDismiss = { showWidgetChooser = false },
+            onAdd = { variant ->
+                // Dismiss our dialog FIRST so the system pin sheet draws on top
+                // of the launcher cleanly — without this, some OEM launchers
+                // silently swallow the pin request because our dialog still
+                // owns the foreground window.
+                showWidgetChooser = false
+                val launched = WidgetPinService.requestPin(context, variant)
+                if (launched) {
+                    // No need to schedule the refresh worker here — the
+                    // GlanceAppWidgetReceiver.onEnabled hook schedules it once
+                    // the user accepts the pin prompt (canonical, also covers
+                    // launcher-picker adds outside this flow).
+                    Toast.makeText(
+                        context,
+                        "Look for the \"Add to Home screen\" prompt",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        "Long-press your home screen → Widgets → MyEx-pense",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            },
+        )
+    }
+
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
@@ -193,7 +238,12 @@ fun SettingsScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { showDeleteConfirm = false; viewModel.deleteAllData() },
+                    onClick = {
+                        // reject() — destructive, irreversible action; firmer cue than click.
+                        haptic.reject()
+                        showDeleteConfirm = false
+                        viewModel.deleteAllData()
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = Danger, contentColor = BgBase),
                     shape = RoundedCornerShape(10.dp)
                 ) { Text("Delete", fontFamily = InterFamily) }
@@ -321,6 +371,12 @@ fun SettingsScreen(
                     sub = "On-device speech recognition",
                     onClick = { onNavigateToDetail("voice") },
                 ),
+                SettingsRow.Click(
+                    icon = Icons.Outlined.Widgets,
+                    label = "Home screen widget",
+                    sub = "Pick a style — bar chart or donut",
+                    onClick = { showWidgetChooser = true },
+                ),
             )
         )
 
@@ -394,16 +450,14 @@ private sealed interface SettingsRow {
         val label: String,
         val sub: String = "",
         val checked: Boolean,
-        val onToggle: (Boolean) -> Unit,
-    ) : SettingsRow
+        val onToggle: (Boolean) -> Unit) : SettingsRow
 
     data class Click(
         val icon: ImageVector,
         val label: String,
         val sub: String = "",
         val labelColor: Color = TextPrimary,
-        val onClick: () -> Unit,
-    ) : SettingsRow
+        val onClick: () -> Unit) : SettingsRow
 }
 
 @Composable
@@ -440,6 +494,7 @@ private fun SettingsSection(title: String, items: List<SettingsRow>) {
 
 @Composable
 private fun ToggleRow(row: SettingsRow.Toggle) {
+    val haptic = rememberHaptic()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -455,7 +510,12 @@ private fun ToggleRow(row: SettingsRow.Toggle) {
         }
         Switch(
             checked = row.checked,
-            onCheckedChange = row.onToggle,
+            // Click haptic centralised here — every settings switch (SMS, reminders,
+            // future toggles) inherits it without per-call-site wiring.
+            onCheckedChange = {
+                haptic.click()
+                row.onToggle(it)
+            },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = BgBase,
                 checkedTrackColor = Accents.Amber,
@@ -469,12 +529,16 @@ private fun ToggleRow(row: SettingsRow.Toggle) {
 
 @Composable
 private fun ClickRow(row: SettingsRow.Click) {
+    val haptic = rememberHaptic()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = row.onClick)
+            .clickable(onClick = {
+                haptic.click()
+                row.onClick()
+            })
             .padding(horizontal = 16.dp, vertical = 14.dp)){
         RowIcon(row.icon)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

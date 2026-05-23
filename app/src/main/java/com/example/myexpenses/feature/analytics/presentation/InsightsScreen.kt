@@ -143,6 +143,7 @@ fun InsightsScreen(
         item {
             BreakdownCard(
                 breakdown         = state.breakdown,
+                isLoading         = state.isLoading,
                 onCategoryClick   = onNavigateToCategoryDetail,
                 modifier          = Modifier.padding(horizontal = 24.dp),
             )

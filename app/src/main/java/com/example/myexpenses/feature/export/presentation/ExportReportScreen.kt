@@ -40,9 +40,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.myexpenses.core.ui.haptic.rememberHaptic
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -64,7 +63,7 @@ fun ExportReportScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberHaptic()
     val snackbarHost = remember { SnackbarHostState() }
 
     val graphicsLayer = rememberGraphicsLayer()
@@ -117,7 +116,7 @@ fun ExportReportScreen(
             ExtendedFloatingActionButton(
                 onClick = {
                     if (isExporting) return@ExtendedFloatingActionButton
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    haptic.confirm()
                     isExporting = true
                     scope.launch {
                         try {

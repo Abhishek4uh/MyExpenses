@@ -89,5 +89,31 @@
                 <action android:name="com.example.myexpenses.ACTION_FIRE_REMINDER"/>
             </intent-filter>
         </receiver>
+
+        <!-- 4×2 Weekly Stats widget — bar chart + streak chip + delta vs last week -->
+        <receiver
+            android:name=".widget.WeeklyStatsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_weekly_description">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/weekly_stats_widget_info"/>
+        </receiver>
+
+        <!-- 2×2 Mini Stats widget — donut income/expense ratio + net balance -->
+        <receiver
+            android:name=".widget.MiniStatsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_mini_description">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mini_stats_widget_info"/>
+        </receiver>
     </application>
 </manifest>

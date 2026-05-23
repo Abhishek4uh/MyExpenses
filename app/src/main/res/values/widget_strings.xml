@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_weekly_description">Weekly expenses · 7-day bar chart with streak</string>
+    <string name="widget_mini_description">This week\'s income vs expense donut</string>
+</resources>

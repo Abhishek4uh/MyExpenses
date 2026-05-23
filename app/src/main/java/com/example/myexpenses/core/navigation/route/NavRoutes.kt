@@ -2,8 +2,8 @@ package com.example.myexpenses.core.navigation.route
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -55,9 +55,6 @@ sealed interface Graph : NavRoute {
     data object SettingsTab : Graph {
         override val route = "graph/tab/settings"
     }
-    data object AboutTab : Graph {
-        override val route = "graph/tab/about"
-    }
 }
 
 // ─── Top-level root screens ───────────────────────────────────────────────────
@@ -108,11 +105,6 @@ sealed interface TopLevel : NavRoute {
 
         fun createRoute(key: String) = "settings/detail/$key"
     }
-
-    data object AboutDetail : TopLevel {
-        override val route = "about/detail"
-        val deepLink = "${DEEP_LINK_BASE}about/detail"
-    }
 }
 
 // ─── Onboarding screens ───────────────────────────────────────────────────────
@@ -152,10 +144,6 @@ sealed interface Tab : NavRoute {
         override val route = "tab/settings"
         val deepLink = "${DEEP_LINK_BASE}settings"
     }
-    data object About : Tab {
-        override val route = "tab/about"
-        val deepLink = "${DEEP_LINK_BASE}about"
-    }
 }
 
 // ─── Nav Argument Keys ────────────────────────────────────────────────────────
@@ -183,18 +171,12 @@ enum class BottomNavItem(
         tab = Tab.Analytics,
         graph = Graph.AnalyticsTab,
         label = "Insight",
-        icon = Icons.Outlined.BarChart
+        icon = Icons.Outlined.Insights
     ),
     SETTINGS(
         tab = Tab.Settings,
         graph = Graph.SettingsTab,
         label = "Settings",
         icon = Icons.Rounded.Settings
-    ),
-    ABOUT(
-        tab = Tab.About,
-        graph = Graph.AboutTab,
-        label = "About",
-        icon = Icons.Rounded.Info
     );
 }

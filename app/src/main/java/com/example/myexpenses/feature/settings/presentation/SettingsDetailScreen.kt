@@ -67,8 +67,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.myexpenses.BuildConfig
 import com.example.myexpenses.core.common.TransactionType
+import com.example.myexpenses.core.domain.openUrl
 import com.example.myexpenses.core.notification.NotificationHelper
+import com.example.myexpenses.core.ui.haptic.rememberHaptic
 import com.example.myexpenses.core.ui.theme.Accents
 import com.example.myexpenses.core.ui.theme.AppColors
 import com.example.myexpenses.core.ui.theme.BgBase
@@ -186,6 +189,7 @@ fun SettingsDetailScreen(
 private fun ProfileEditContent(currentName: String, onSave: (String) -> Unit) {
     var name by remember(currentName) { mutableStateOf(currentName) }
     val focusManager = LocalFocusManager.current
+    val haptic = rememberHaptic()
     val firstLetter = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
 
     Column(
@@ -242,7 +246,11 @@ private fun ProfileEditContent(currentName: String, onSave: (String) -> Unit) {
         }
 
         Button(
-            onClick = { onSave(name) },
+            onClick = {
+                // confirm() — positive completion of a save action; double-click feel.
+                haptic.confirm()
+                onSave(name)
+            },
             enabled = name.isNotBlank(),
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
@@ -262,6 +270,7 @@ private fun NotificationsContent(
     enabled: Boolean,
     onToggle: (Boolean) -> Unit,
     onTestNotification: () -> Unit){
+    val haptic = rememberHaptic()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             "Stay on top of your finances with daily reminders to log expenses. " +
@@ -284,7 +293,10 @@ private fun NotificationsContent(
 
         if (enabled) {
             OutlinedButton(
-                onClick = onTestNotification,
+                onClick = {
+                    haptic.click()
+                    onTestNotification()
+                },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Accents.Amber.copy(alpha = 0.5f)),
@@ -302,6 +314,7 @@ private fun ReminderToggleCard(
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit){
+    val haptic = rememberHaptic()
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = AppColors.SurfaceCard){
@@ -323,7 +336,10 @@ private fun ReminderToggleCard(
             }
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = {
+                    haptic.click()
+                    onCheckedChange(it)
+                },
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = AppColors.Background,
                     checkedTrackColor = AppColors.Primary,
@@ -456,15 +472,83 @@ private fun ExportComingSoon(
 
 @Composable
 private fun AboutContent() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        InfoCard(title = "App Name", value = "Expense Manager")
-        InfoCard(title = "Version", value = "1.0.0 (1)")
-        InfoCard(title = "Build", value = "Production")
-        Spacer(Modifier.height(8.dp))
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Hero
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 4.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.linearGradient(listOf(Accents.Amber, Color(0xFF1A8A48)))
+                    ),
+            ) {
+                Text(
+                    text = "₹",
+                    fontSize = 42.sp,
+                    fontFamily = SerifFamily,
+                    fontStyle = FontStyle.Italic,
+                    color = BgBase,
+                    lineHeight = 42.sp,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "MyEx-pense",
+                fontFamily = SerifFamily,
+                fontSize = 26.sp,
+                color = AppColors.TextPrimary,
+                letterSpacing = (-0.02 * 26).sp,
+            )
+        }
+
+        // Real build metadata — sourced from the BuildConfig generated by AGP
+        // for the current variant, so debug/release builds self-identify.
+        InfoCard(
+            title = "Version",
+            value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        )
+        InfoCard(
+            title = "Variant",
+            value = BuildConfig.BUILD_TYPE.replaceFirstChar { it.uppercase() },
+        )
+        InfoCard(
+            title = "Package",
+            value = BuildConfig.APPLICATION_ID,
+        )
+
         Text(
-            "All your financial data is stored locally on your device and never sent to any server.",
+            text = "A native expense manager built on Kotlin, Jetpack Compose, and Material 3. No ad networks. Your financial data stays on this device.",
             style = MaterialTheme.typography.bodyMedium,
-            color = AppColors.TextSecondary
+            color = AppColors.TextSecondary,
+        )
+
+        OutlinedButton(
+            onClick = { context.openUrl("https://github.com/Abhishek4uh/MyExpenses") },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Text("View source on GitHub", color = Accents.Amber)
+        }
+
+        Text(
+            text = "Made with care in India ❤️",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
         )
     }
 }

@@ -113,8 +113,7 @@ import com.example.myexpenses.core.ui.theme.TextTertiary
 @Composable
 fun HomeDetailScreen(
     transactionId: String,
-    onNavigateBack: () -> Unit
-) {
+    onNavigateBack: () -> Unit){
     when (transactionId) {
         "voice" -> VoiceEntryScreen(onNavigateBack = onNavigateBack)
         "new"   -> ManualEntryScreen(onNavigateBack = onNavigateBack)
@@ -128,8 +127,8 @@ fun HomeDetailScreen(
 @Composable
 private fun VoiceEntryScreen(
     onNavigateBack: () -> Unit,
-    viewModel: VoiceViewModel = hiltViewModel()
-) {
+    viewModel: VoiceViewModel = hiltViewModel()) {
+
     val voiceState by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -296,8 +295,7 @@ private fun MicButton(
     onPressStart: () -> Unit,
     onRelease: () -> Unit,
     onCancel: () -> Unit,
-    onRequestPermission: () -> Unit,
-) {
+    onRequestPermission: () -> Unit) {
     val infiniteTransition = rememberInfiniteTransition(label = "mic_pulse")
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 1f,

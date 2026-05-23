@@ -62,6 +62,7 @@ import kotlin.math.sqrt
 @Composable
 fun BreakdownCard(
     breakdown: List<GroupAmount>,
+    isLoading: Boolean,
     onCategoryClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -117,8 +118,18 @@ fun BreakdownCard(
 
             Spacer(Modifier.height(18.dp))
 
-            if (total <= 0L) {
-                // Empty state
+            if (isLoading) {
+                // Initial compose-before-data window. Don't render the empty
+                // state — that would flash the 📊 placeholder for ~150ms on
+                // first tab visit before real data lands. Reserve the same
+                // height so the card doesn't visibly resize when data arrives.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp),
+                )
+            } else if (total <= 0L) {
+                // Genuine empty state — data loaded but range really has no expenses.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -79,6 +79,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,11 +92,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.myexpenses.core.ui.haptic.rememberHaptic
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
@@ -138,11 +138,12 @@ fun HomeScreen(
     onNavigateToDetail: (transactionId: String) -> Unit,
     onNavigateToSettings: () -> Unit = {},
     onNavigateToAllTransactions: () -> Unit = {},
+    onNavigateToEditProfile: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     streakViewModel: com.example.myexpenses.feature.streak.presentation.StreakViewModel = hiltViewModel()){
 
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberHaptic()
     //Total reserved space at the bottom: floating nav bar + system nav inset.
     // Used everywhere this screen pads its scrollable content / FAB.
     val systemNavInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -231,15 +232,15 @@ fun HomeScreen(
                 ExpandableFab(
                     expanded = fabExpanded,
                     onToggle = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.click()
                         fabExpanded = !fabExpanded
                     },
                     onVoice  = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.click()
                         fabExpanded = false; onNavigateToDetail("voice")
                     },
                     onManual = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.click()
                         fabExpanded = false; onNavigateToDetail("new")
                     }
                 )
@@ -263,10 +264,13 @@ fun HomeScreen(
                     isSyncing = isSyncing,
                     streak = streakData.currentStreak,
                     onSyncClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.click()
                         viewModel.syncSmsTransactions()
                     },
-                    onStreakClick = { showStreakSheet = true },
+                    onStreakClick = {
+                        showStreakSheet = true
+                    },
+                    onProfileClick = onNavigateToEditProfile
                 )
             }
 
@@ -355,8 +359,10 @@ private fun HomeTopBar(
     isSyncing: Boolean,
     streak: Int,
     onSyncClick: () -> Unit,
-    onStreakClick: () -> Unit){
+    onStreakClick: () -> Unit,
+    onProfileClick: () -> Unit){
 
+    val haptic = rememberHaptic()
     val displayName = userName.ifEmpty { "there" }
     val avatarLetter = userName.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     val greeting = when (java.time.LocalTime.now().hour) {
@@ -383,7 +389,20 @@ private fun HomeTopBar(
         verticalAlignment = Alignment.CenterVertically){
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically){
+            verticalAlignment = Alignment.CenterVertically,
+            // Whole avatar+greeting block is the profile CTA — bigger tap
+            // target than just the avatar circle, friendlier to thumbs.
+            // Clip rounded so the (suppressed) press area matches the visual.
+            modifier = Modifier
+                .clip(RoundedCornerShape(24.dp))
+                .clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClick = {
+                        haptic.click()
+                        onProfileClick()
+                    },
+                )){
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -448,6 +467,7 @@ private fun HomeTopBar(
 
 @Composable
 private fun StreakBadge(streak: Int, onClick: () -> Unit) {
+    val haptic = rememberHaptic()
     val infiniteTransition = rememberInfiniteTransition(label = "streak_pulse")
     val scale by infiniteTransition.animateFloat(
         initialValue   = 0.95f,
@@ -466,7 +486,10 @@ private fun StreakBadge(streak: Int, onClick: () -> Unit) {
             .clip(RoundedCornerShape(20.dp))
             .background(BgElev2)
             .border(1.dp, BorderDefault, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
+            .clickable(onClick = {
+                haptic.click()
+                onClick()
+            })
             .padding(horizontal = 10.dp)){
         Text(
             text = "🔥",
@@ -491,6 +514,17 @@ private fun BalanceGradientCard(
     uiState: HomeUiState,
     selectedPeriod: DashboardPeriod,
     modifier: Modifier = Modifier) {
+
+    val haptic = rememberHaptic()
+    // Squish-and-pop click feedback. On click we drive an Animatable through
+    // a two-phase sequence:
+    //   1. Quick squish:  1.0 → 0.92 over 70ms (the "thwack" — fast in)
+    //   2. Bouncy release: 0.92 → 1.0 with a LOW-damping spring, which
+    //      overshoots past 1.0 briefly (~1.05) before settling.
+    // The overshoot is what makes it feel like rubber/jelly rather than a
+    // flat shrink-and-grow. No navigation target — pure tactile flourish.
+    val scope = rememberCoroutineScope()
+    val cardScale = remember { androidx.compose.animation.core.Animatable(1f) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "mesh")
     val blob1Progress by infiniteTransition.animateFloat(
@@ -576,9 +610,42 @@ private fun BalanceGradientCard(
 
             // Big balance number — count-up + bouncy "throw in" replays each
             // time the underlying amount changes (e.g. period switch).
+            // Tap-feedback (haptic + squish-and-pop) is scoped to JUST this row
+            // so the rest of the card doesn't move when the user pokes it.
+            // transformOrigin defaults to the row's centre, which lines up
+            // naturally with the ₹ + amount baseline.
             Row(
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = cardScale.value
+                        scaleY = cardScale.value
+                    }
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = {
+                            haptic.click()
+                            scope.launch {
+                                // Phase 1: snap in (squish)
+                                cardScale.animateTo(
+                                    targetValue = 0.92f,
+                                    animationSpec = tween(70, easing = FastOutSlowInEasing),
+                                )
+                                // Phase 2: bouncy release — DampingRatioLowBouncy
+                                // gives a pronounced overshoot past 1.0 before
+                                // settling.
+                                cardScale.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                )
+                            }
+                        },
+                    ),
             ) {
                 Text(
                     text = "₹",
@@ -788,6 +855,7 @@ private fun PeriodTabsRow(
     selectedPeriod: DashboardPeriod,
     onPeriodSelected: (DashboardPeriod) -> Unit,
     modifier: Modifier = Modifier){
+    val haptic = rememberHaptic()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -813,7 +881,12 @@ private fun PeriodTabsRow(
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .background(bgColor)
-                    .clickable { onPeriodSelected(period) }
+                    .clickable {
+                        // Don't fire haptic when tapping the currently selected
+                        // tab — feels like noise since nothing changes.
+                        if (period != selectedPeriod) haptic.click()
+                        onPeriodSelected(period)
+                    }
                     .padding(vertical = 10.dp)
             ) {
                 Text(
@@ -835,6 +908,7 @@ private fun RecentActivityHeader(
     hasTransactions: Boolean,
     onSeeAll: () -> Unit,
     modifier: Modifier = Modifier){
+    val haptic = rememberHaptic()
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -853,7 +927,10 @@ private fun RecentActivityHeader(
                     .size(28.dp)
                     .clip(CircleShape)
                     .background(Accents.Amber.copy(alpha = 0.14f))
-                    .clickable(onClick = onSeeAll)){
+                    .clickable(onClick = {
+                        haptic.click()
+                        onSeeAll()
+                    })){
                 Icon(
                     Icons.AutoMirrored.Outlined.ArrowForward,
                     contentDescription = "See all transactions",
@@ -873,7 +950,7 @@ private fun TransactionItem(
     onClick: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier){
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberHaptic()
     val density = LocalDensity.current
     val deleteThresholdPx = with(density) { 96.dp.toPx() }
     val currentOnDelete by rememberUpdatedState(onDelete)
@@ -929,23 +1006,38 @@ private fun TransactionItem(
                 .background(BgElev1)
                 .clickable(onClick = onClick)
                 .pointerInput(Unit) {
+                    // Armed once per drag session so the threshold-cross tick
+                    // fires exactly when the user crosses into the delete zone,
+                    // not on every drag event past it (OEMs throttle back-to-back
+                    // haptics within ~50ms and the tick would feel dropped).
+                    // Re-arms if the user drags back below threshold.
+                    var thresholdArmed = false
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
                             // fires at long-press moment — tells user drag mode is active
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptic.longPress()
+                            thresholdArmed = false
                         },
                         onDrag = { change, dragAmount ->
                             change.consume()
                             rawOffsetX = (rawOffsetX + dragAmount.x).coerceAtMost(0f)
-                            if (rawOffsetX < -deleteThresholdPx) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val pastThreshold = rawOffsetX < -deleteThresholdPx
+                            if (pastThreshold && !thresholdArmed) {
+                                haptic.tick()
+                                thresholdArmed = true
+                            } else if (!pastThreshold && thresholdArmed) {
+                                thresholdArmed = false
                             }
                         },
                         onDragEnd = {
                             if (rawOffsetX < -deleteThresholdPx) currentOnDelete()
                             rawOffsetX = 0f
+                            thresholdArmed = false
                         },
-                        onDragCancel = { rawOffsetX = 0f }
+                        onDragCancel = {
+                            rawOffsetX = 0f
+                            thresholdArmed = false
+                        }
                     )
                 }
                 .padding(horizontal = 16.dp, vertical = 14.dp)){
