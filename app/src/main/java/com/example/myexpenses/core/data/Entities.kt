@@ -25,3 +25,10 @@ data class PendingSmsEntity(
     val senderName: String,
     val receivedAt: Long
 )
+
+// Stable ids of SMS the user dismissed from the Inbox, so a re-scan never
+// re-surfaces them. Cleared when SMS auto-read is turned off.
+@Entity(tableName = "dismissed_sms")
+data class DismissedSmsEntity(
+    @PrimaryKey val id: String,
+)

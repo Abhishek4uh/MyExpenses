@@ -20,7 +20,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
@@ -392,9 +391,9 @@ private fun ParsedPreviewCard(parsed: ParsedVoiceIntent) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("Parsed as", style = MaterialTheme.typography.labelSmall, color = AppColors.TextSecondary)
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState())
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 parsed.amount?.let { amount ->
                     val amountColor = if (parsed.type == TransactionType.INCOME) AppColors.Income else AppColors.Expense
@@ -560,10 +559,11 @@ private fun ManualEntryScreen(
                         it !in listOf(ExpenseCategory.SALARY, ExpenseCategory.FREELANCE, ExpenseCategory.POCKET_MONEY, ExpenseCategory.DIVIDEND, ExpenseCategory.CASHBACK, ExpenseCategory.CREDIT_INTEREST, ExpenseCategory.OTHER_INCOME)
                     }
                 }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                // FlowRow wraps chips onto multiple lines so the full palette is
+                // visible at once — no horizontal scrolling to find a category.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()) {
                     categories.forEach { category ->
                         CategoryChip(
                             category = category,

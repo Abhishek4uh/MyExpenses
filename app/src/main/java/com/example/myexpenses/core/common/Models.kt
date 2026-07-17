@@ -66,6 +66,25 @@ data class Transaction(
     val isConfirmed: Boolean = true  // false = pending SMS confirm
 )
 
+// The income half of the ExpenseCategory enum; everything else is an expense.
+val INCOME_CATEGORIES: Set<ExpenseCategory> = setOf(
+    ExpenseCategory.SALARY,
+    ExpenseCategory.FREELANCE,
+    ExpenseCategory.POCKET_MONEY,
+    ExpenseCategory.DIVIDEND,
+    ExpenseCategory.CASHBACK,
+    ExpenseCategory.CREDIT_INTEREST,
+    ExpenseCategory.OTHER_INCOME,
+)
+
+/** Categories valid for a given transaction type (income vs expense palette). */
+fun categoriesFor(type: TransactionType): List<ExpenseCategory> =
+    if (type == TransactionType.INCOME) {
+        ExpenseCategory.entries.filter { it in INCOME_CATEGORIES }
+    } else {
+        ExpenseCategory.entries.filter { it !in INCOME_CATEGORIES }
+    }
+
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
 
 data class DashboardStats(

@@ -1,0 +1,5 @@
+text,label
+"Rs.250 debited from a/c XX4521 on 12-Jun-25 towards CHAI POINT. Avl Bal Rs.18,340. -HDFCBK",TRANSACTION_DEBIT
+"Rs.1,20,000 credited to a/c XX4521 on 01-Jun-25. Salary. -HDFCBK",TRANSACTION_CREDIT
+"482931 is your OTP for txn of Rs.999 at AMAZON. Do not share.",OTP
+"Pre-approved loan of Rs.5,00,000 just for you! Apply: http://bit.ly/abc123",PROMO_SPAM

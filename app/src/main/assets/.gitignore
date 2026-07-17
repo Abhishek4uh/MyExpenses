@@ -1,0 +1,2 @@
+# Model is a build artifact from ml-training/ — generate locally, don't commit the binary.
+*.tflite

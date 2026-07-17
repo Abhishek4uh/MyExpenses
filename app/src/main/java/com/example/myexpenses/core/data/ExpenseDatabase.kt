@@ -6,14 +6,16 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         TransactionEntity::class,
-        PendingSmsEntity::class
+        PendingSmsEntity::class,
+        DismissedSmsEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class ExpenseDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun pendingSmsDao(): PendingSmsDao
+    abstract fun dismissedSmsDao(): DismissedSmsDao
 
     companion object {
         const val DATABASE_NAME = "expense_manager.db"

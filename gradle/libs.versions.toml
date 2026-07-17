@@ -51,6 +51,8 @@ adaptive="1.2.0"
 glance = "1.1.1"
 workManager = "2.10.0"
 
+#On-device ML (SMS classifier)
+tensorflowLite = "2.16.1"
 
 
 
@@ -130,6 +132,9 @@ glance-material3 = { module = "androidx.glance:glance-material3", version.ref = 
 
 #WorkManager
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workManager" }
+
+#On-device ML — TensorFlow Lite runtime (SMS classifier inference)
+tensorflow-lite = { module = "org.tensorflow:tensorflow-lite", version.ref = "tensorflowLite" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

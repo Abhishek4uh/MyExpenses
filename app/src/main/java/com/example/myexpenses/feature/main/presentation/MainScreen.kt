@@ -91,6 +91,9 @@ private fun InnerNavHost(
                 // don't end up with two implementations to keep in sync.
                 rootNavController.navigateToDetail(TopLevel.SettingsDetail.createRoute("profile"))
             },
+            onNavigateToInbox = {
+                rootNavController.navigateToDetail(TopLevel.Inbox.route)
+            },
         )
 
         analyticsTabGraph(
@@ -104,7 +107,7 @@ private fun InnerNavHost(
             innerNavController = innerNavController,
             onNavigateToDetail = { key ->
                 rootNavController.navigateToDetail(TopLevel.SettingsDetail.createRoute(key))
-            }
+            },
         )
     }
 }

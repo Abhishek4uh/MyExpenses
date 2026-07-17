@@ -1,0 +1,7 @@
+# Generated / local artifacts — not committed
+.venv/
+__pycache__/
+data/
+exported/
+# Your real inbox is private; commit only the .example template
+real_sms_labeled.csv

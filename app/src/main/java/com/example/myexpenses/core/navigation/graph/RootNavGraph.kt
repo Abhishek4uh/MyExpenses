@@ -24,6 +24,7 @@ import com.example.myexpenses.feature.analytics.presentation.CategoryDetailScree
 import com.example.myexpenses.feature.home.presentation.AllTransactionsScreen
 import com.example.myexpenses.feature.home.presentation.HomeDetailScreen
 import com.example.myexpenses.feature.main.presentation.MainScreen
+import com.example.myexpenses.feature.inbox.presentation.InboxScreen
 import com.example.myexpenses.feature.settings.presentation.SettingsDetailScreen
 import com.example.myexpenses.feature.splash.presentation.SplashScreen
 
@@ -146,6 +147,22 @@ fun RootNavGraph(
                 onNavigateToDetail = { id ->
                     navController.navigate(TopLevel.HomeDetail.createRoute(id))
                 }
+            )
+        }
+
+        composable(
+            route = TopLevel.Inbox.route,
+            deepLinks = listOf(navDeepLink { uriPattern = TopLevel.Inbox.deepLink }),
+            enterTransition = {
+                slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(280))
+            },
+            exitTransition = { fadeOut(tween(150)) },
+            popEnterTransition = { fadeIn(tween(150)) },
+            popExitTransition = {
+                slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(250))
+            }) {
+            InboxScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

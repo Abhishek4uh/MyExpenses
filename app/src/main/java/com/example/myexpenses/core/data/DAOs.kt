@@ -26,6 +26,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     fun getById(id: String): Flow<TransactionEntity?>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions WHERE id = :id)")
+    suspend fun existsById(id: String): Boolean
+
     @Query("SELECT * FROM transactions WHERE isConfirmed = 1 ORDER BY timestamp DESC")
     fun getAll(): Flow<List<TransactionEntity>>
 
@@ -121,6 +124,23 @@ interface PendingSmsDao {
 
     @Query("DELETE FROM pending_sms WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM pending_sms")
+    suspend fun clearAll()
+}
+
+// ─── Dismissed SMS (so dismissed items never re-surface on re-scan) ────────────
+
+@Dao
+interface DismissedSmsDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entity: DismissedSmsEntity)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM dismissed_sms WHERE id = :id)")
+    suspend fun exists(id: String): Boolean
+
+    @Query("DELETE FROM dismissed_sms")
+    suspend fun clearAll()
 }
 
 // ─── Query Result POJOs ───────────────────────────────────────────────────────

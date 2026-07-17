@@ -91,6 +91,13 @@ sealed interface TopLevel : NavRoute {
         val deepLink = "${DEEP_LINK_BASE}home/all"
     }
 
+    /** Unified "needs attention" inbox (confirm uncertain SMS + categorize imports),
+     *  opened from the Home top bar. */
+    data object Inbox : TopLevel {
+        override val route = "inbox"
+        val deepLink = "${DEEP_LINK_BASE}inbox"
+    }
+
     /** Drill-down from the Insights breakdown card into a single category group. */
     data object CategoryDetail : TopLevel {
         override val route = "analytics/category/{${Args.GROUP_ID}}"

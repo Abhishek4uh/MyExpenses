@@ -56,10 +56,12 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,6 +103,7 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
@@ -139,6 +142,7 @@ fun HomeScreen(
     onNavigateToSettings: () -> Unit = {},
     onNavigateToAllTransactions: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
+    onNavigateToInbox: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     streakViewModel: com.example.myexpenses.feature.streak.presentation.StreakViewModel = hiltViewModel()){
 
@@ -153,6 +157,7 @@ fun HomeScreen(
     val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val isSmsEnabled by viewModel.isSmsEnabled.collectAsStateWithLifecycle()
+    val inboxCount by viewModel.inboxCount.collectAsStateWithLifecycle()
     val streakData by streakViewModel.streakData.collectAsStateWithLifecycle()
     val displayMonth by streakViewModel.displayMonth.collectAsStateWithLifecycle()
     var showStreakSheet by remember { mutableStateOf(false) }
@@ -263,6 +268,8 @@ fun HomeScreen(
                     isSmsEnabled = isSmsEnabled,
                     isSyncing = isSyncing,
                     streak = streakData.currentStreak,
+                    inboxCount = inboxCount,
+                    onInboxClick = onNavigateToInbox,
                     onSyncClick = {
                         haptic.click()
                         viewModel.syncSmsTransactions()
@@ -358,6 +365,8 @@ private fun HomeTopBar(
     isSmsEnabled: Boolean,
     isSyncing: Boolean,
     streak: Int,
+    inboxCount: Int,
+    onInboxClick: () -> Unit,
     onSyncClick: () -> Unit,
     onStreakClick: () -> Unit,
     onProfileClick: () -> Unit){
@@ -440,24 +449,64 @@ private fun HomeTopBar(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)){
+            // Scan + Inbox both depend on auto-read being ON — show neither otherwise.
             if (isSmsEnabled) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                // Scan messages (re-classify the SMS inbox into the app Inbox)
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .height(32.dp) // 1. Fixed height applied here
+                        .size(32.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(BgElev2)
-                        .clickable(enabled = !isSyncing, onClick = onSyncClick)
-                        .padding(horizontal = 10.dp)){
+                        .clickable(enabled = !isSyncing, onClick = onSyncClick)){
                     Icon(
                         Icons.Outlined.Sync,
-                        contentDescription = null,
+                        contentDescription = "Scan messages",
                         tint = Accents.Amber,
                         modifier = Modifier
                             .size(18.dp)
                             .then(if (isSyncing) Modifier.rotate(syncRotation) else Modifier)
                     )
+                }
+                // Inbox with a count badge (badge only when there's something to review)
+                BadgedBox(
+                    badge = {
+                        if (inboxCount > 0) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(Danger)){
+                                Text(
+                                    modifier = Modifier.offset(y = (-1.9).dp),
+                                    textAlign = TextAlign.Center,
+                                    text = if (inboxCount > 9) "9+" else "$inboxCount",
+                                    fontSize = 10.sp,
+                                    fontFamily = InterFamily,
+                                    color = BgBase,
+                                )
+                            }
+                        }
+                    }){
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(BgElev2)
+                            .border(1.dp, BorderDefault, RoundedCornerShape(20.dp))
+                            .clickable {
+                                haptic.click()
+                                onInboxClick()
+                            }){
+                        Icon(
+                            Icons.Outlined.Inbox,
+                            contentDescription = "Inbox",
+                            tint = Accents.Amber,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
             StreakBadge(streak = streak, onClick = onStreakClick)

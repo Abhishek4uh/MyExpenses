@@ -1,0 +1,6 @@
+# On-device SMS classifier training pipeline.
+# On Google Colab these are ALL preinstalled — no pip install needed there.
+# For a local run, Python 3.9+ is fine (no mediapipe-model-maker dependency).
+tensorflow>=2.13
+scikit-learn>=1.3
+numpy>=1.24

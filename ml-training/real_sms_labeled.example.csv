@@ -1,0 +1,6 @@
+text,label
+"Rs.499.00 debited from a/c **5678 on 10-06-25 to SWIGGY UPI Ref 402211889900. Avl Bal Rs.7,210.50 -HDFCBK",TRANSACTION_DEBIT
+"INR 45,000 credited to your a/c XX1234 by ACME TECHNOLOGIES on 01-06-25. -ICICIB",TRANSACTION_CREDIT
+"729104 is your OTP for transaction of Rs.2300 at FLIPKART. Valid 10 mins. Do not share. -AXISBK",OTP
+"Congratulations! You are pre-approved for a personal loan of Rs.3,00,000. Apply now http://t.ly/xz9 -KreditBee",PROMO_SPAM
+"Alert: Rs.9999 will be debited unless you update KYC. Verify http://rb.gy/kyc2 now",PROMO_SPAM

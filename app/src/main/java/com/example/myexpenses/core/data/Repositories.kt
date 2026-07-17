@@ -60,11 +60,23 @@ interface TransactionRepository {
 
     fun getMonthlyAggregates(year: Int): Flow<List<MonthlyAggregate>>
 
-    // ─── Pending SMS Transactions ─────────────────────────────────────────────
+    // ─── Pending SMS Transactions (the Inbox staging area) ─────────────────────
 
     fun getPendingSmsTransactions(): Flow<List<PendingSmsTransaction>>
     suspend fun insertPendingSmsTransaction(pending: PendingSmsTransaction)
     suspend fun deletePendingSmsTransaction(id: String)
+
+    /** True if a transaction with this id is already saved (skip on re-scan). */
+    suspend fun isTransactionSaved(id: String): Boolean
+
+    /** True if the user already dismissed this SMS (skip on re-scan). */
+    suspend fun isSmsDismissed(id: String): Boolean
+
+    /** Dismiss a pending item permanently: record the id + drop it from the Inbox. */
+    suspend fun dismissPendingSms(id: String)
+
+    /** Wipe the whole Inbox (pending + dismissed) — used when auto-read is turned off. */
+    suspend fun clearInbox()
 }
 
 interface PreferencesRepository {

@@ -74,6 +74,12 @@ class HomeViewModel @Inject constructor(
         .map { it.isSmsReaderEnabled }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** Badge count for the Home inbox icon: SMS transactions awaiting confirmation. */
+    val inboxCount: StateFlow<Int> = transactionRepository
+        .getPendingSmsTransactions()
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<HomeUiState> = _period
         .flatMapLatest { period ->
@@ -143,8 +149,11 @@ class HomeViewModel @Inject constructor(
             if (enabled) {
                 _isSyncing.value = true
                 val n = smsSyncService.syncInbox()
-                Timber.tag(TAG).d("toggleSmsReader: post-enable sync inserted=$n")
+                Timber.tag(TAG).d("toggleSmsReader: post-enable sync staged=$n")
                 _isSyncing.value = false
+            } else {
+                // Turning auto-read off clears the Inbox (pending + dismissed).
+                transactionRepository.clearInbox()
             }
         }
     }

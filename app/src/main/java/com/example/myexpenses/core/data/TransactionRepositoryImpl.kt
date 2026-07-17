@@ -18,6 +18,7 @@ import javax.inject.Singleton
 class TransactionRepositoryImpl @Inject constructor(
     private val transactionDao: TransactionDao,
     private val pendingSmsDao: PendingSmsDao,
+    private val dismissedSmsDao: DismissedSmsDao,
     private val widgetUpdateManager: WidgetUpdateManager,
 ) : TransactionRepository {
 
@@ -120,6 +121,22 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun deletePendingSmsTransaction(id: String) =
         pendingSmsDao.deleteById(id)
+
+    override suspend fun isTransactionSaved(id: String): Boolean =
+        transactionDao.existsById(id)
+
+    override suspend fun isSmsDismissed(id: String): Boolean =
+        dismissedSmsDao.exists(id)
+
+    override suspend fun dismissPendingSms(id: String) {
+        dismissedSmsDao.insert(DismissedSmsEntity(id))
+        pendingSmsDao.deleteById(id)
+    }
+
+    override suspend fun clearInbox() {
+        pendingSmsDao.clearAll()
+        dismissedSmsDao.clearAll()
+    }
 
     private fun daysInMonth(month: Int, year: Int): Int = java.time.YearMonth.of(year, month).lengthOfMonth()
 }

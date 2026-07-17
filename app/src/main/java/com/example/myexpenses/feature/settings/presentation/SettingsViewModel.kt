@@ -87,6 +87,9 @@ class SettingsViewModel @Inject constructor(
                 // Backfill: scan inbox for any historical bank/UPI SMS that arrived
                 // before the toggle was on. Runtime receiver handles future SMS.
                 smsSyncService.syncInbox()
+            } else {
+                // Turning auto-read off clears the Inbox (pending + dismissed).
+                transactionRepository.clearInbox()
             }
         }
     }

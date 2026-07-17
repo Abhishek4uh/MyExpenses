@@ -5,6 +5,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.myexpenses.core.data.DismissedSmsDao
 import com.example.myexpenses.core.data.ExpenseDatabase
 import com.example.myexpenses.core.data.PendingSmsDao
 import com.example.myexpenses.core.data.PreferencesRepository
@@ -31,6 +34,15 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    // v1 -> v2: add the dismissed_sms table (tracks Inbox dismissals).
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `dismissed_sms` (`id` TEXT NOT NULL, PRIMARY KEY(`id`))"
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): ExpenseDatabase =
@@ -39,6 +51,7 @@ object DatabaseModule {
             ExpenseDatabase::class.java,
             ExpenseDatabase.DATABASE_NAME
         )
+            .addMigrations(MIGRATION_1_2)
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
 
@@ -47,6 +60,9 @@ object DatabaseModule {
 
     @Provides
     fun providePendingSmsDao(db: ExpenseDatabase): PendingSmsDao = db.pendingSmsDao()
+
+    @Provides
+    fun provideDismissedSmsDao(db: ExpenseDatabase): DismissedSmsDao = db.dismissedSmsDao()
 
     @Provides
     @Singleton

@@ -46,6 +46,10 @@ android {
         compose = true
         buildConfig = true
     }
+    //Keep the on-device model uncompressed so MediaPipe can mmap it from the APK
+    androidResources {
+        noCompress += "tflite"
+    }
 }
 
 dependencies {
@@ -132,4 +136,7 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     implementation(libs.work.runtime.ktx)
+
+    //On-device ML — TensorFlow Lite runtime (SMS classification)
+    implementation(libs.tensorflow.lite)
 }
