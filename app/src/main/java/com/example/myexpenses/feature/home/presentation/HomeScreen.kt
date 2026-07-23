@@ -58,7 +58,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -106,7 +106,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.myexpenses.core.common.ExpenseCategory
 import com.example.myexpenses.core.common.Transaction
 import com.example.myexpenses.core.common.TransactionType
 import com.example.myexpenses.core.ui.theme.Accents
@@ -116,7 +115,6 @@ import com.example.myexpenses.core.ui.theme.BgElev2
 import com.example.myexpenses.core.ui.theme.BgElev3
 import com.example.myexpenses.core.ui.theme.BgElev5
 import com.example.myexpenses.core.ui.theme.BorderDefault
-import com.example.myexpenses.core.ui.theme.CategoryTones
 import com.example.myexpenses.core.ui.theme.Danger
 import com.example.myexpenses.core.ui.theme.InterFamily
 import com.example.myexpenses.core.ui.theme.SerifFamily
@@ -126,6 +124,7 @@ import com.example.myexpenses.core.ui.theme.TextMuted
 import com.example.myexpenses.core.ui.theme.TextPrimary
 import com.example.myexpenses.core.ui.theme.TextSecondary
 import com.example.myexpenses.core.ui.theme.TextTertiary
+import com.example.myexpenses.core.ui.theme.categoryTone
 import com.example.myexpenses.feature.main.presentation.BottomNavBarReservedHeight
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -139,20 +138,21 @@ fun HomeScreen(
     onNavigateToSettings: () -> Unit = {},
     onNavigateToAllTransactions: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
+    onNavigateToPendingSms: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     streakViewModel: com.example.myexpenses.feature.streak.presentation.StreakViewModel = hiltViewModel()){
 
     val context = LocalContext.current
     val haptic = rememberHaptic()
     //Total reserved space at the bottom: floating nav bar + system nav inset.
-    // Used everywhere this screen pads its scrollable content / FAB.
+    //Used everywhere this screen pads its scrollable content / FAB.
     val systemNavInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomBarInset = BottomNavBarReservedHeight + systemNavInset
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val selectedPeriod by viewModel.period.collectAsStateWithLifecycle()
-    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val isSmsEnabled by viewModel.isSmsEnabled.collectAsStateWithLifecycle()
+    val pendingSmsCount by viewModel.pendingSmsCount.collectAsStateWithLifecycle()
     val streakData by streakViewModel.streakData.collectAsStateWithLifecycle()
     val displayMonth by streakViewModel.displayMonth.collectAsStateWithLifecycle()
     var showStreakSheet by remember { mutableStateOf(false) }
@@ -226,8 +226,8 @@ fun HomeScreen(
         containerColor = BgBase,
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
-            // Pad the FAB upward by the bar inset so it sits above the
-            // floating nav bar instead of being trapped behind it.
+            //Pad the FAB upward by the bar inset so it sits above the
+            //floating nav bar instead of being trapped behind it.
             Box(modifier = Modifier.padding(bottom = bottomBarInset)) {
                 ExpandableFab(
                     expanded = fabExpanded,
@@ -256,16 +256,16 @@ fun HomeScreen(
             contentPadding = PaddingValues(
                 bottom = innerPadding.calculateBottomPadding() + 80.dp + bottomBarInset
             )){
-            // Top app bar — plain, avatar/greeting + sync action (no notif bell)
+            // Top app bar — avatar/greeting + pending-SMS inbox badge + streak
             item {
                 HomeTopBar(
                     userName = userName,
                     isSmsEnabled = isSmsEnabled,
-                    isSyncing = isSyncing,
+                    pendingSmsCount = pendingSmsCount,
                     streak = streakData.currentStreak,
-                    onSyncClick = {
+                    onInboxClick = {
                         haptic.click()
-                        viewModel.syncSmsTransactions()
+                        onNavigateToPendingSms()
                     },
                     onStreakClick = {
                         showStreakSheet = true
@@ -356,9 +356,9 @@ fun HomeScreen(
 private fun HomeTopBar(
     userName: String,
     isSmsEnabled: Boolean,
-    isSyncing: Boolean,
+    pendingSmsCount: Int,
     streak: Int,
-    onSyncClick: () -> Unit,
+    onInboxClick: () -> Unit,
     onStreakClick: () -> Unit,
     onProfileClick: () -> Unit){
 
@@ -370,14 +370,6 @@ private fun HomeTopBar(
         in 12..16 -> "Good afternoon,"
         else -> "Good evening,"
     }
-    val infiniteTransition = rememberInfiniteTransition(label = "topbar_sync")
-    val syncRotation by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            tween(200, easing = LinearEasing), RepeatMode.Restart
-        ),
-        label = "topbar_sync_rotation"
-    )
 
     Row(
         modifier = Modifier
@@ -441,26 +433,56 @@ private fun HomeTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)){
             if (isSmsEnabled) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .height(32.dp) // 1. Fixed height applied here
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(BgElev2)
-                        .clickable(enabled = !isSyncing, onClick = onSyncClick)
-                        .padding(horizontal = 10.dp)){
-                    Icon(
-                        Icons.Outlined.Sync,
-                        contentDescription = null,
-                        tint = Accents.Amber,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .then(if (isSyncing) Modifier.rotate(syncRotation) else Modifier)
-                    )
-                }
+                InboxBadgeButton(count = pendingSmsCount, onClick = onInboxClick)
             }
             StreakBadge(streak = streak, onClick = onStreakClick)
+        }
+    }
+}
+
+/**
+ * Pending-SMS inbox icon with a count badge. Shown only when Auto-read SMS is
+ * on; the badge bubble appears only when there are items to review.
+ */
+@Composable
+private fun InboxBadgeButton(count: Int, onClick: () -> Unit) {
+    Box {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .height(32.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(BgElev2)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp),
+        ) {
+            Icon(
+                Icons.Outlined.Sms,
+                contentDescription = "Pending SMS",
+                tint = Accents.Amber,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        if (count > 0) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(Accents.Amber)){
+                Text(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset(x = 1.dp, y = (-2.6).dp),
+                    text = if (count > 9) "9+" else count.toString(),
+                    fontSize = 9.sp,
+                    fontFamily = InterFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = BgBase,
+                )
+            }
         }
     }
 }
@@ -516,7 +538,7 @@ private fun BalanceGradientCard(
     modifier: Modifier = Modifier) {
 
     val haptic = rememberHaptic()
-    // Squish-and-pop click feedback. On click we drive an Animatable through
+    // Squish-and-pop click feedback. On click, we drive an Animatable through
     // a two-phase sequence:
     //   1. Quick squish:  1.0 → 0.92 over 70ms (the "thwack" — fast in)
     //   2. Bouncy release: 0.92 → 1.0 with a LOW-damping spring, which
@@ -786,40 +808,6 @@ private fun AnimatedBalance(amount: Double) {
 }
 
 @Composable
-private fun SyncChip(
-    syncing: Boolean,
-    syncRotation: Float,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(100.dp))
-            .background(Accents.Amber.copy(0.12f))
-            .clickable(enabled = !syncing, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            Icons.Outlined.Sync,
-            contentDescription = if (syncing) "Syncing" else "Sync now",
-            tint = Accents.Amber,
-            modifier = Modifier
-                .size(12.dp)
-                .then(if (syncing) Modifier.rotate(syncRotation) else Modifier)
-        )
-        Text(
-            text = if (syncing) "Syncing SMS…" else "Sync SMS now",
-            fontSize = 12.sp,
-            fontFamily = InterFamily,
-            fontWeight = FontWeight.Medium,
-            color = Accents.Amber
-        )
-    }
-}
-
-@Composable
 private fun TrendPill(
     icon: @Composable () -> Unit,
     amount: Double,
@@ -972,7 +960,7 @@ private fun TransactionItem(
         label = "swipe_bg"
     )
 
-    val tone = categoryToneFor(transaction.category)
+    val tone = remember(transaction.category.tone) { categoryTone(transaction.category.tone) }
 
     Box(modifier = modifier.clip(RoundedCornerShape(20.dp))) {
         // Delete background — revealed as card slides left
@@ -1056,7 +1044,7 @@ private fun TransactionItem(
 
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = transaction.category.displayName,
+                        text = transaction.category.label,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary
                     )
@@ -1079,23 +1067,6 @@ private fun TransactionItem(
         }
     }
 }
-
-private fun categoryToneFor(category: ExpenseCategory): com.example.myexpenses.core.ui.theme.CategoryTone =
-    when (category) {
-        ExpenseCategory.RENT          -> CategoryTones.Rent
-        ExpenseCategory.COMMUTE       -> CategoryTones.Commute
-        ExpenseCategory.DINEIN        -> CategoryTones.Food
-        ExpenseCategory.ONLINE_FOOD   -> CategoryTones.OnlineFood
-        ExpenseCategory.GROCERY       -> CategoryTones.Food
-        ExpenseCategory.SHOPPING      -> CategoryTones.Personal
-        ExpenseCategory.UTILITIES     -> CategoryTones.Utilities
-        ExpenseCategory.INSURANCE     -> CategoryTones.Insurance
-        ExpenseCategory.HEALTHCARE    -> CategoryTones.Healthcare
-        ExpenseCategory.INVESTMENT    -> CategoryTones.Saving
-        ExpenseCategory.PERSONALCARE  -> CategoryTones.Personal
-        ExpenseCategory.ENTERTAINMENT -> CategoryTones.Entertainment
-        else                          -> CategoryTones.Misc
-    }
 
 private fun java.time.LocalDate.formatRelative(): String {
     val today = LocalDate.now()
@@ -1312,8 +1283,7 @@ private fun ErrorContent(
             .fillMaxSize()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
+        verticalArrangement = Arrangement.Center){
         Text("⚠️", fontSize = 40.sp)
         Spacer(Modifier.height(12.dp))
         Text("Something went wrong", style = MaterialTheme.typography.titleMedium, color = TextPrimary)

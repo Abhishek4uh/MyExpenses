@@ -1,5 +1,6 @@
 package com.example.myexpenses.core.data
 
+import com.example.myexpenses.core.common.Category
 import com.example.myexpenses.core.common.CategoryBreakdown
 import com.example.myexpenses.core.common.DailyAggregate
 import com.example.myexpenses.core.common.DashboardStats
@@ -9,6 +10,7 @@ import com.example.myexpenses.core.common.Transaction
 import com.example.myexpenses.core.common.TransactionType
 import com.example.myexpenses.widget.WidgetUpdateManager
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -17,9 +19,18 @@ import javax.inject.Singleton
 @Singleton
 class TransactionRepositoryImpl @Inject constructor(
     private val transactionDao: TransactionDao,
+    private val categoryDao: CategoryDao,
     private val pendingSmsDao: PendingSmsDao,
     private val widgetUpdateManager: WidgetUpdateManager,
 ) : TransactionRepository {
+
+    /** id → Category snapshot used to hydrate every transaction read. */
+    private val categoriesById: Flow<Map<String, Category>> =
+        categoryDao.observeAll().map { list -> list.associate { it.id to it.toDomain() } }
+
+    /** Hydrates entity flows with resolved categories — reused by every read path. */
+    private fun Flow<List<TransactionEntity>>.hydrated(): Flow<List<Transaction>> =
+        combine(categoriesById) { entities, cats -> entities.map { it.toDomain(cats) } }
 
     override suspend fun insertTransaction(transaction: Transaction) {
         transactionDao.insert(transaction.toEntity())
@@ -42,15 +53,17 @@ class TransactionRepositoryImpl @Inject constructor(
     }
 
     override fun getTransactionById(id: String): Flow<Transaction?> =
-        transactionDao.getById(id).map { it?.toDomain() }
+        transactionDao.getById(id).combine(categoriesById) { entity, cats ->
+            entity?.toDomain(cats)
+        }
 
     override fun getAllTransactions(): Flow<List<Transaction>> =
-        transactionDao.getAll().map { list -> list.map { it.toDomain() } }
+        transactionDao.getAll().hydrated()
 
     override fun getTransactionsForDay(date: LocalDateTime): Flow<List<Transaction>> {
         val start = date.toLocalDate().atStartOfDay().toEpochMilli()
         val end = date.toLocalDate().atTime(23, 59, 59).toEpochMilli()
-        return transactionDao.getByDateRange(start, end).map { it.map { e -> e.toDomain() } }
+        return transactionDao.getByDateRange(start, end).hydrated()
     }
 
     override fun getTransactionsForWeek(
@@ -60,18 +73,18 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionDao.getByDateRange(
             startOfWeek.toEpochMilli(),
             endOfWeek.toEpochMilli()
-        ).map { it.map { e -> e.toDomain() } }
+        ).hydrated()
 
     override fun getTransactionsForMonth(month: Int, year: Int): Flow<List<Transaction>> {
         val start = LocalDateTime.of(year, month, 1, 0, 0).toEpochMilli()
         val end = LocalDateTime.of(year, month, daysInMonth(month, year), 23, 59, 59).toEpochMilli()
-        return transactionDao.getByDateRange(start, end).map { it.map { e -> e.toDomain() } }
+        return transactionDao.getByDateRange(start, end).hydrated()
     }
 
     override fun getTransactionsForYear(year: Int): Flow<List<Transaction>> {
         val start = LocalDateTime.of(year, 1, 1, 0, 0).toEpochMilli()
         val end = LocalDateTime.of(year, 12, 31, 23, 59, 59).toEpochMilli()
-        return transactionDao.getByDateRange(start, end).map { it.map { e -> e.toDomain() } }
+        return transactionDao.getByDateRange(start, end).hydrated()
     }
 
     override fun getDashboardStats(
@@ -97,7 +110,7 @@ class TransactionRepositoryImpl @Inject constructor(
             type = type.name,
             startMs = startDate.toEpochMilli(),
             endMs = endDate.toEpochMilli()
-        ).map { it.toDomainBreakdown(type) }
+        ).combine(categoriesById) { totals, cats -> totals.toDomainBreakdown(cats) }
 
     override fun getDailyAggregates(
         startDate: LocalDateTime,
@@ -115,11 +128,20 @@ class TransactionRepositoryImpl @Inject constructor(
     override fun getPendingSmsTransactions(): Flow<List<PendingSmsTransaction>> =
         pendingSmsDao.getAll().map { list -> list.map { it.toDomain() } }
 
+    override fun observePendingSmsCount(): Flow<Int> =
+        pendingSmsDao.observeCount()
+
     override suspend fun insertPendingSmsTransaction(pending: PendingSmsTransaction) =
         pendingSmsDao.insert(pending.toEntity())
 
     override suspend fun deletePendingSmsTransaction(id: String) =
         pendingSmsDao.deleteById(id)
+
+    override suspend fun clearAllPendingSms() =
+        pendingSmsDao.deleteAll()
+
+    override suspend fun getAcceptedSmsIds(): Set<String> =
+        transactionDao.smsTransactionIds().toSet()
 
     private fun daysInMonth(month: Int, year: Int): Int = java.time.YearMonth.of(year, month).lengthOfMonth()
 }

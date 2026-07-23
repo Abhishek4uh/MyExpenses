@@ -3,8 +3,11 @@ package com.example.myexpenses.feature.home.presentation
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.myexpenses.core.common.Category
 import com.example.myexpenses.core.common.DashboardStats
 import com.example.myexpenses.core.common.Transaction
+import com.example.myexpenses.core.common.TransactionType
+import com.example.myexpenses.core.data.CategoryRepository
 import com.example.myexpenses.core.data.PreferencesRepository
 import com.example.myexpenses.core.data.TransactionRepository
 import com.example.myexpenses.core.domain.DeleteTransactionUseCase
@@ -56,7 +59,8 @@ class HomeViewModel @Inject constructor(
     private val getTransactionByIdUseCase: GetTransactionByIdUseCase,
     private val smsSyncService: SmsSyncService,
     private val preferencesRepository: PreferencesRepository,
-    private val transactionRepository: TransactionRepository) : ViewModel() {
+    private val transactionRepository: TransactionRepository,
+    private val categoryRepository: CategoryRepository) : ViewModel() {
 
     private val _period = MutableStateFlow(DashboardPeriod.MONTH)
     val period: StateFlow<DashboardPeriod> = _period.asStateFlow()
@@ -73,6 +77,11 @@ class HomeViewModel @Inject constructor(
         .getUserPreferences()
         .map { it.isSmsReaderEnabled }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Count of auto-read SMS awaiting review — drives the top-bar inbox badge. */
+    val pendingSmsCount: StateFlow<Int> = transactionRepository
+        .observePendingSmsCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<HomeUiState> = _period
@@ -118,6 +127,10 @@ class HomeViewModel @Inject constructor(
 
     fun getTransactionById(id: String): Flow<Transaction?> =
         getTransactionByIdUseCase(id)
+
+    /** Live category list for the Edit dialog's picker. */
+    fun categoriesFor(type: TransactionType): Flow<List<Category>> =
+        categoryRepository.observeByType(type)
 
     fun deleteTransaction(id: String) {
         viewModelScope.launch {

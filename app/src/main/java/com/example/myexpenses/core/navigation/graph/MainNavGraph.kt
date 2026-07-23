@@ -35,7 +35,8 @@ fun NavGraphBuilder.homeTabGraph(
     innerNavController: NavHostController,
     onNavigateToDetail: (transactionId: String) -> Unit,
     onNavigateToAllTransactions: () -> Unit,
-    onNavigateToEditProfile: () -> Unit){
+    onNavigateToEditProfile: () -> Unit,
+    onNavigateToPendingSms: () -> Unit){
     navigation(
         route = Graph.HomeTab.route,
         startDestination = Tab.Home.route) {
@@ -51,6 +52,7 @@ fun NavGraphBuilder.homeTabGraph(
                     innerNavController.navigate(Tab.Settings.route)
                 },
                 onNavigateToEditProfile = onNavigateToEditProfile,
+                onNavigateToPendingSms = onNavigateToPendingSms,
             )
         }
     }

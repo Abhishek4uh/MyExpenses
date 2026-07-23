@@ -2,11 +2,11 @@ package com.example.myexpenses.feature.analytics.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.myexpenses.core.common.Category
 import com.example.myexpenses.core.common.Transaction
 import com.example.myexpenses.core.common.TransactionType
 import com.example.myexpenses.core.data.PreferencesRepository
 import com.example.myexpenses.core.data.TransactionRepository
-import com.example.myexpenses.feature.analytics.domain.CategoryGroup
 import com.example.myexpenses.feature.analytics.domain.Insight
 import com.example.myexpenses.feature.analytics.domain.InsightEngine
 import com.example.myexpenses.feature.analytics.domain.InsightsRange
@@ -35,8 +35,9 @@ data class TrendSeries(
     val xTickIndices: List<Int>,
 )
 
-data class GroupAmount(
-    val group: CategoryGroup,
+/** One expense category's slice of the breakdown for the current range. */
+data class CategoryAmount(
+    val category: Category,
     val amount: Long,
     val pct: Float,    // 0..1 of total expense
     val change: Float, // signed pct vs previous period
@@ -71,7 +72,7 @@ data class InsightsState(
     val totalSpend: Long = 0L,
     val totalIncome: Long = 0L,
     val transactionCount: Int = 0,
-    val breakdown: List<GroupAmount> = emptyList(),
+    val breakdown: List<CategoryAmount> = emptyList(),
     val incomeExpense: IncomeExpense = IncomeExpense(0, 0),
     val insights: List<Insight> = emptyList(),
     val showInsights: Boolean = false,
@@ -193,7 +194,7 @@ private fun buildState(
             totalIncome  = curIncome,
             transactionCount = inRange.size,
             daysInRange  = daysInRange,
-            byGroup = curExpenses.groupBy { CategoryGroup.forCategory(it.category) }
+            byCategory = curExpenses.groupBy { it.category }
                 .mapValues { (_, txs) -> txs.sumOf { it.amount }.toLong() },
         ),
         previous = PeriodStats(
@@ -201,7 +202,7 @@ private fun buildState(
             totalIncome  = inPrev.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }.toLong(),
             transactionCount = inPrev.size,
             daysInRange  = daysInPrev,
-            byGroup = prevExpenses.groupBy { CategoryGroup.forCategory(it.category) }
+            byCategory = prevExpenses.groupBy { it.category }
                 .mapValues { (_, txs) -> txs.sumOf { it.amount }.toLong() },
         ),
     )
@@ -306,17 +307,17 @@ private fun computeBreakdown(
     current: List<Transaction>,
     previous: List<Transaction>,
     total: Long,
-): List<GroupAmount> {
-    val curByGroup  = current.groupBy  { CategoryGroup.forCategory(it.category) }
+): List<CategoryAmount> {
+    val curByCategory = current.groupBy { it.category }
         .mapValues { (_, txs) -> txs.sumOf { it.amount }.toLong() }
-    val prevByGroup = previous.groupBy { CategoryGroup.forCategory(it.category) }
+    // Previous period keyed by id — Category equality includes mutable fields.
+    val prevById = previous.groupBy { it.category.id }
         .mapValues { (_, txs) -> txs.sumOf { it.amount }.toLong() }
 
-    return CategoryGroup.entries.map { group ->
-        val amount = curByGroup[group]  ?: 0L
-        val prev   = prevByGroup[group] ?: 0L
+    return curByCategory.map { (category, amount) ->
+        val prev   = prevById[category.id] ?: 0L
         val pct    = if (total > 0) amount.toFloat() / total else 0f
         val change = if (prev > 0) (amount - prev).toFloat() / prev else 0f
-        GroupAmount(group, amount, pct, change)
+        CategoryAmount(category, amount, pct, change)
     }.sortedByDescending { it.amount }
 }

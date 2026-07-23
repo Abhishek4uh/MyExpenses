@@ -5,6 +5,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
+import com.example.myexpenses.core.data.CategoryDao
+import com.example.myexpenses.core.data.CategoryRepository
+import com.example.myexpenses.core.data.CategoryRepositoryImpl
 import com.example.myexpenses.core.data.ExpenseDatabase
 import com.example.myexpenses.core.data.PendingSmsDao
 import com.example.myexpenses.core.data.PreferencesRepository
@@ -39,11 +42,18 @@ object DatabaseModule {
             ExpenseDatabase::class.java,
             ExpenseDatabase.DATABASE_NAME
         )
-            .fallbackToDestructiveMigrationOnDowngrade()
+            // v1 → v2 rebuilt the category system around a seeded `categories`
+            // table (ids replace enum names in transaction rows). Deliberate
+            // fresh start — no migration path retains the old enum data.
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .addCallback(ExpenseDatabase.SEED_CALLBACK)
             .build()
 
     @Provides
     fun provideTransactionDao(db: ExpenseDatabase): TransactionDao = db.transactionDao()
+
+    @Provides
+    fun provideCategoryDao(db: ExpenseDatabase): CategoryDao = db.categoryDao()
 
     @Provides
     fun providePendingSmsDao(db: ExpenseDatabase): PendingSmsDao = db.pendingSmsDao()
@@ -71,4 +81,10 @@ abstract class RepositoryModule{
     abstract fun bindPreferencesRepository(
         impl: PreferencesRepositoryImpl
     ): PreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCategoryRepository(
+        impl: CategoryRepositoryImpl
+    ): CategoryRepository
 }

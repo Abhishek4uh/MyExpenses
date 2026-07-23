@@ -2,10 +2,12 @@ package com.example.myexpenses.feature.home.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.myexpenses.core.common.Category
 import com.example.myexpenses.core.common.EntrySource
-import com.example.myexpenses.core.common.ExpenseCategory
 import com.example.myexpenses.core.common.Transaction
 import com.example.myexpenses.core.common.TransactionType
+import com.example.myexpenses.core.data.CategoryRepository
+import com.example.myexpenses.core.data.DefaultCategories
 import com.example.myexpenses.core.domain.AddTransactionUseCase
 import com.example.myexpenses.core.voice.ParsedVoiceIntent
 import com.example.myexpenses.core.voice.VoiceInputHandler
@@ -24,7 +26,12 @@ sealed interface VoiceUiState {
     data object Idle : VoiceUiState
     data object Listening : VoiceUiState
     data class Partial(val text: String) : VoiceUiState
-    data class Recognized(val rawText: String, val parsed: ParsedVoiceIntent) : VoiceUiState
+    /** [category] is the resolved best-guess category for display + save. */
+    data class Recognized(
+        val rawText: String,
+        val parsed: ParsedVoiceIntent,
+        val category: Category,
+    ) : VoiceUiState
     data class SpeechError(val message: String) : VoiceUiState
     data object Saved : VoiceUiState
 }
@@ -32,6 +39,7 @@ sealed interface VoiceUiState {
 @HiltViewModel
 class VoiceViewModel @Inject constructor(
     private val voiceInputHandler: VoiceInputHandler,
+    private val categoryRepository: CategoryRepository,
     private val addTransactionUseCase: AddTransactionUseCase
 ) : ViewModel() {
 
@@ -51,7 +59,11 @@ class VoiceViewModel @Inject constructor(
                     is VoiceState.Partial -> _state.value = VoiceUiState.Partial(voiceState.text)
                     is VoiceState.Result -> {
                         val parsed = VoiceNLPParser.parse(voiceState.text)
-                        _state.value = VoiceUiState.Recognized(voiceState.text, parsed)
+                        // Resolve the parsed id → real Category (falls back to misc).
+                        val category = parsed.categoryId
+                            ?.let { categoryRepository.getById(it) }
+                            ?: DefaultCategories.fallback
+                        _state.value = VoiceUiState.Recognized(voiceState.text, parsed, category)
                     }
                     is VoiceState.Error -> _state.value = VoiceUiState.SpeechError(voiceState.message)
                 }
@@ -71,7 +83,7 @@ class VoiceViewModel @Inject constructor(
                 Transaction(
                     amount = amount,
                     type = parsed.type ?: TransactionType.EXPENSE,
-                    category = parsed.category ?: ExpenseCategory.MISCELLANEOUS,
+                    category = current.category,
                     note = parsed.note ?: "",
                     source = EntrySource.VOICE,
                     dateTime = parsed.dateTime

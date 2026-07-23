@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,7 +63,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.toColorInt
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myexpenses.BuildConfig
@@ -73,6 +71,7 @@ import com.example.myexpenses.core.domain.openUrl
 import com.example.myexpenses.core.notification.NotificationHelper
 import com.example.myexpenses.core.ui.haptic.rememberHaptic
 import com.example.myexpenses.core.ui.theme.Accents
+import com.example.myexpenses.core.ui.theme.categoryTone
 import com.example.myexpenses.core.ui.theme.AppColors
 import com.example.myexpenses.core.ui.theme.BgBase
 import com.example.myexpenses.core.ui.theme.BgElev3
@@ -92,10 +91,14 @@ fun SettingsDetailScreen(
     onNavigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()){
 
-    // Export report owns its own Scaffold + FAB, so render it full-bleed
-    // instead of inside SettingsDetailScreen's scrolling content column.
+    // Export report + Categories own their whole layout (Scaffold/FAB/sheet),
+    // so render them full-bleed instead of inside this screen's scroll column.
     if (settingsKey == "export_pdf") {
         ExportReportScreen(onNavigateBack = onNavigateBack)
+        return
+    }
+    if (settingsKey == "categories") {
+        CategoriesScreen(onNavigateBack = onNavigateBack)
         return
     }
 
@@ -113,8 +116,7 @@ fun SettingsDetailScreen(
     val title = when (settingsKey) {
         "profile" -> "Edit Profile"
         "notifications" -> "Reminders"
-        "categories" -> "Categories"
-        "export_csv" -> "Export CSV"
+        "category_totals" -> "Category Totals"
         "about" -> "About App"
         else -> "Settings"
     }
@@ -170,18 +172,117 @@ fun SettingsDetailScreen(
                         NotificationHelper.showReminderNotification(context, "Daily Reminder")
                     },
                 )
-                "categories" -> CategoriesContent(
+                "category_totals" -> CategoryTotalsContent(
                     stats = viewModel.categoryStats.collectAsStateWithLifecycle().value,
-                )
-                "export_csv" -> ExportComingSoon(
-                    icon = { Icon(Icons.Rounded.TableChart, null, tint = AppColors.Income, modifier = Modifier.size(48.dp)) },
-                    title = "CSV Export",
-                    description = "Export your transaction data as a CSV file for use in Excel or Google Sheets. Available in the next update."
                 )
                 "about" -> AboutContent()
                 else -> ComingSoonContent()
             }
         }
+    }
+}
+
+// ─── Category totals overview (Data section) ───────────────────────────────────
+
+@Composable
+private fun CategoryTotalsContent(stats: List<CategoryStatRow>) {
+    val expenses = stats.filter { it.category.type == TransactionType.EXPENSE }
+    val income = stats.filter { it.category.type == TransactionType.INCOME }
+
+    if (stats.isEmpty()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 56.dp),
+        ) {
+            Text("📊", fontSize = 40.sp)
+            Text("Nothing tracked yet", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
+            Text(
+                "Add a transaction to see totals here.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppColors.TextSecondary,
+            )
+        }
+        return
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        if (expenses.isNotEmpty()) {
+            CategoryStatSection("Expenses", expenses, AppColors.Expense)
+        }
+        if (income.isNotEmpty()) {
+            CategoryStatSection("Income", income, AppColors.Income)
+        }
+    }
+}
+
+@Composable
+private fun CategoryStatSection(title: String, items: List<CategoryStatRow>, tint: Color) {
+    val total = items.sumOf { it.totalAmount }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary, fontWeight = FontWeight.Bold)
+            Text(
+                "₹${String.format(LocalLocale.current.platformLocale, "%,.0f", total)}",
+                style = MaterialTheme.typography.titleMedium,
+                color = tint,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(AppColors.SurfaceCard),
+        ) {
+            items.forEachIndexed { i, stat ->
+                if (i > 0) HorizontalDivider(color = AppColors.Divider, thickness = 1.dp)
+                CategoryStatRowItem(stat, tint)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryStatRowItem(stat: CategoryStatRow, tint: Color) {
+    val tone = remember(stat.category.tone) { categoryTone(stat.category.tone) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tone.bg),
+        ) {
+            Text(stat.category.emoji, fontSize = 18.sp)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stat.category.label,
+                fontFamily = InterFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = AppColors.TextPrimary,
+            )
+            Text(
+                "${stat.transactionCount} ${if (stat.transactionCount == 1) "transaction" else "transactions"}",
+                fontFamily = InterFamily,
+                fontSize = 11.sp,
+                color = AppColors.TextSecondary,
+            )
+        }
+        Text(
+            "₹${String.format(LocalLocale.current.platformLocale, "%,.0f", stat.totalAmount)}",
+            fontFamily = InterFamily,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = tint,
+        )
     }
 }
 
@@ -346,125 +447,6 @@ private fun ReminderToggleCard(
                     uncheckedThumbColor = AppColors.TextSecondary,
                     uncheckedTrackColor = AppColors.Border
                 )
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategoriesContent(stats: List<CategoryStatRow>){
-    val expenses = stats.filter {
-        it.type == TransactionType.EXPENSE
-    }
-    val income = stats.filter {
-        it.type == TransactionType.INCOME
-    }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        if (expenses.isNotEmpty()) {
-            CategorySection(title = "Expense Categories", items = expenses)
-        }
-        if (income.isNotEmpty()) {
-            CategorySection(title = "Income Categories", items = income)
-        }
-    }
-}
-
-@Composable
-private fun CategorySection(title: String, items: List<CategoryStatRow>) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = AppColors.TextPrimary,
-            fontWeight = FontWeight.Bold
-        )
-
-        items.forEach { stat ->
-            CategoryStatCard(stat)
-        }
-    }
-}
-
-@Composable
-private fun CategoryStatCard(stat: CategoryStatRow) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = AppColors.SurfaceCard){
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(
-                            color = Color(stat.category.colorHex.toColorInt()).copy(alpha = 0.2f),
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center) {
-                    Text(stat.category.emoji, fontSize = 20.sp)
-                }
-
-                Column {
-                    Text(
-                        stat.category.displayName,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = AppColors.TextPrimary,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        "${stat.transactionCount} transactions",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AppColors.TextSecondary
-                    )
-                }
-            }
-
-            Text(
-                "₹${String.format(LocalLocale.current.platformLocale,"%.2f", stat.totalAmount)}",
-                style = MaterialTheme.typography.titleMedium,
-                color = if (stat.type == TransactionType.INCOME) AppColors.Income else AppColors.Expense,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExportComingSoon(
-    icon: @Composable () -> Unit,
-    title: String,
-    description: String){
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 32.dp)){
-        icon()
-        Text(title, style = MaterialTheme.typography.titleLarge, color = AppColors.TextPrimary, fontWeight = FontWeight.Bold)
-        Text(
-            description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppColors.TextSecondary,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(8.dp))
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = AppColors.PrimaryContainer){
-            Text(
-                "Coming Soon",
-                style = MaterialTheme.typography.labelLarge,
-                color = AppColors.Primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
     }

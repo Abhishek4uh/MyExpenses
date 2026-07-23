@@ -1,12 +1,12 @@
 package com.example.myexpenses.feature.analytics.domain
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.TrendingDown
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.myexpenses.core.common.Category
 
 enum class InsightTone { WARN, GOOD, INFO }
 
@@ -19,14 +19,15 @@ data class Insight(
 
 /**
  * Aggregated stats for one period — fed into [InsightEngine.generate].
- * All amounts are integer rupees (rounded for display).
+ * All amounts are integer rupees (rounded for display). [byCategory] is keyed
+ * by the resolved [Category] so titles can read the CAPS label directly.
  */
 data class PeriodStats(
     val totalExpense: Long,
     val totalIncome: Long,
     val transactionCount: Int,
     val daysInRange: Int,
-    val byGroup: Map<CategoryGroup, Long>,
+    val byCategory: Map<Category, Long>,
 )
 
 /**
@@ -35,15 +36,18 @@ data class PeriodStats(
  * Rules in priority order — first 2 that fire, render. If fewer than 2
  * fire, the last fallback ("Avg daily spend") is always emitted.
  *
- * 1. WARN — any group up ≥ 25% vs previous period
+ * 1. WARN — any category up ≥ 25% vs previous period
  * 2. WARN — total up ≥ 15% vs previous period
  * 3. GOOD — income > expense → "You saved ₹X"
- * 4. GOOD — any group down ≥ 15%
- * 5. INFO — any group ≥ 50% of total expenses
+ * 4. GOOD — any category down ≥ 15%
+ * 5. INFO — any category ≥ 50% of total expenses
  * 6. INFO — fallback "Avg daily spend"
  *
  * Returns empty list if [current.transactionCount] < 5 (per spec section 10:
  * "hide section entirely when < 5 transactions in range").
+ *
+ * Previous-period lookups match by category id, since [Category] equality also
+ * covers mutable fields like sortOrder that can differ across snapshots.
  */
 object InsightEngine {
 
@@ -54,22 +58,24 @@ object InsightEngine {
     ): List<Insight> {
         if (current.transactionCount < 5) return emptyList()
 
+        val prevById = previous.byCategory.mapKeys { it.key.id }
+
         val candidates = buildList {
-            // Rule 1 — group sharply up
-            current.byGroup.entries
-                .mapNotNull { (group, amount) ->
-                    val prev = previous.byGroup[group] ?: 0L
+            // Rule 1 — category sharply up
+            current.byCategory.entries
+                .mapNotNull { (category, amount) ->
+                    val prev = prevById[category.id] ?: 0L
                     if (prev <= 0L) return@mapNotNull null
                     val pct = ((amount - prev) * 100f / prev)
-                    if (pct >= 25f) Triple(group, amount, pct) else null
+                    if (pct >= 25f) Triple(category, amount - prev, pct) else null
                 }
                 .maxByOrNull { it.third }
-                ?.let { (group, _, pct) ->
+                ?.let { (category, delta, pct) ->
                     add(Insight(
                         tone = InsightTone.WARN,
                         icon = Icons.Outlined.ArrowUpward,
-                        title = "${group.displayName} up ${pct.toInt()}%",
-                        body = "₹${(current.byGroup[group]!! - previous.byGroup[group]!!).abs().formatRupees()} more than last period."
+                        title = "${category.label} up ${pct.toInt()}%",
+                        body = "₹${delta.abs().formatRupees()} more than last period."
                     ))
                 }
 
@@ -101,34 +107,34 @@ object InsightEngine {
                 ))
             }
 
-            // Rule 4 — group sharply down
-            current.byGroup.entries
-                .mapNotNull { (group, amount) ->
-                    val prev = previous.byGroup[group] ?: 0L
+            // Rule 4 — category sharply down
+            current.byCategory.entries
+                .mapNotNull { (category, amount) ->
+                    val prev = prevById[category.id] ?: 0L
                     if (prev <= 0L) return@mapNotNull null
                     val pct = ((amount - prev) * 100f / prev)
-                    if (pct <= -15f) Triple(group, amount, pct) else null
+                    if (pct <= -15f) Triple(category, prev - amount, pct) else null
                 }
                 .minByOrNull { it.third }
-                ?.let { (group, _, pct) ->
+                ?.let { (category, delta, pct) ->
                     add(Insight(
                         tone = InsightTone.GOOD,
                         icon = Icons.Outlined.TrendingDown,
-                        title = "${group.displayName} down ${(-pct).toInt()}%",
-                        body = "₹${(previous.byGroup[group]!! - current.byGroup[group]!!).abs().formatRupees()} less than the previous period."
+                        title = "${category.label} down ${(-pct).toInt()}%",
+                        body = "₹${delta.abs().formatRupees()} less than the previous period."
                     ))
                 }
 
-            // Rule 5 — single group dominates
+            // Rule 5 — single category dominates
             if (current.totalExpense > 0) {
-                current.byGroup.entries
+                current.byCategory.entries
                     .firstOrNull { (_, amount) -> amount * 100f / current.totalExpense >= 50f }
-                    ?.let { (group, amount) ->
+                    ?.let { (category, amount) ->
                         val pct = (amount * 100f / current.totalExpense).toInt()
                         add(Insight(
                             tone = InsightTone.INFO,
                             icon = Icons.Outlined.AutoAwesome,
-                            title = "${group.displayName} is $pct% of expenses",
+                            title = "${category.label} is $pct% of expenses",
                             body = "₹${amount.formatRupees()} of your ₹${current.totalExpense.formatRupees()} total spend $rangeLabel."
                         ))
                     }

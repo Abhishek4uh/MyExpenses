@@ -107,6 +107,52 @@ interface TransactionDao {
         ORDER BY month ASC
     """)
     fun getMonthlyAggregates(year: String): Flow<List<MonthlyTotal>>
+
+    // ─── Accepted-SMS ids — suppresses already-imported SMS on re-scan ─────────
+
+    @Query("SELECT id FROM transactions WHERE source = 'SMS'")
+    suspend fun smsTransactionIds(): List<String>
+}
+
+// ─── Categories ───────────────────────────────────────────────────────────────
+
+@Dao
+interface CategoryDao {
+
+    @Query("SELECT * FROM categories ORDER BY isCustom ASC, sortOrder ASC")
+    fun observeAll(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories WHERE type = :type ORDER BY isCustom ASC, sortOrder ASC")
+    fun observeByType(type: String): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories WHERE id = :id")
+    suspend fun getById(id: String): CategoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(category: CategoryEntity)
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM categories WHERE type = :type")
+    suspend fun maxSortOrder(type: String): Int
+
+    @Query("SELECT COUNT(*) FROM categories WHERE type = :type")
+    suspend fun countByType(type: String): Int
+
+    @Query("DELETE FROM categories WHERE id = :id AND isCustom = 1")
+    suspend fun deleteCustom(id: String)
+
+    @Query("UPDATE transactions SET category = :fallbackId WHERE category = :id")
+    suspend fun reassignTransactions(id: String, fallbackId: String)
+
+    /**
+     * Atomic custom-category delete: any transactions pointing at the removed
+     * category are re-homed to [fallbackId] first, so no row is ever orphaned.
+     * No-op on defaults (the DELETE is guarded by isCustom = 1).
+     */
+    @Transaction
+    suspend fun deleteCustomAndReassign(id: String, fallbackId: String) {
+        reassignTransactions(id, fallbackId)
+        deleteCustom(id)
+    }
 }
 
 // ─── Pending SMS ──────────────────────────────────────────────────────────────
@@ -119,8 +165,14 @@ interface PendingSmsDao {
     @Query("SELECT * FROM pending_sms ORDER BY receivedAt DESC")
     fun getAll(): Flow<List<PendingSmsEntity>>
 
+    @Query("SELECT COUNT(*) FROM pending_sms")
+    fun observeCount(): Flow<Int>
+
     @Query("DELETE FROM pending_sms WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM pending_sms")
+    suspend fun deleteAll()
 }
 
 // ─── Query Result POJOs ───────────────────────────────────────────────────────

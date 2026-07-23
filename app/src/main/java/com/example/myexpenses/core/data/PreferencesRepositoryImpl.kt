@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.example.myexpenses.core.common.UserPreferences
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +28,7 @@ class PreferencesRepositoryImpl @Inject constructor(
         val INSIGHTS_RANGE = stringPreferencesKey("insights_range")
         val INSIGHTS_CUSTOM_START = longPreferencesKey("insights_custom_start")
         val INSIGHTS_CUSTOM_END = longPreferencesKey("insights_custom_end")
+        val DISMISSED_SMS_IDS = stringSetPreferencesKey("dismissed_sms_ids")
     }
 
     override fun getUserPreferences(): Flow<UserPreferences> =
@@ -96,5 +99,19 @@ class PreferencesRepositoryImpl @Inject constructor(
                 prefs.remove(Keys.INSIGHTS_CUSTOM_END)
             }
         }
+    }
+
+    override suspend fun getDismissedSmsIds(): Set<String> =
+        dataStore.data.first()[Keys.DISMISSED_SMS_IDS] ?: emptySet()
+
+    override suspend fun addDismissedSmsIds(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        dataStore.edit { prefs ->
+            prefs[Keys.DISMISSED_SMS_IDS] = (prefs[Keys.DISMISSED_SMS_IDS] ?: emptySet()) + ids
+        }
+    }
+
+    override suspend fun clearDismissedSmsIds() {
+        dataStore.edit { it.remove(Keys.DISMISSED_SMS_IDS) }
     }
 }

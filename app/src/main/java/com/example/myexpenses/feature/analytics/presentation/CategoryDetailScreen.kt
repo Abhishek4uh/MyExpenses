@@ -2,13 +2,13 @@ package com.example.myexpenses.feature.analytics.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,17 +36,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.myexpenses.core.common.Transaction
+import com.example.myexpenses.core.common.TransactionType
 import com.example.myexpenses.core.ui.theme.BgBase
 import com.example.myexpenses.core.ui.theme.BgElev1
 import com.example.myexpenses.core.ui.theme.BgElev3
-import com.example.myexpenses.core.ui.theme.BgElev4
 import com.example.myexpenses.core.ui.theme.BorderDefault
+import com.example.myexpenses.core.ui.theme.Danger
 import com.example.myexpenses.core.ui.theme.InterFamily
 import com.example.myexpenses.core.ui.theme.SerifFamily
+import com.example.myexpenses.core.ui.theme.Success
 import com.example.myexpenses.core.ui.theme.TextMuted
 import com.example.myexpenses.core.ui.theme.TextPrimary
 import com.example.myexpenses.core.ui.theme.TextTertiary
+import com.example.myexpenses.core.ui.theme.categoryTone
 import com.example.myexpenses.feature.analytics.presentation.components.TrendCard
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun CategoryDetailScreen(
@@ -53,13 +59,14 @@ fun CategoryDetailScreen(
     viewModel: CategoryDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val group = state.group ?: run {
-        // Group not found — show simple back button + message
+    val category = state.category ?: run {
+        // Category not found — show simple back button + message
         Box(modifier = Modifier.fillMaxSize().background(BgBase)) {
             BackButton(onNavigateBack)
         }
         return
     }
+    val tone = remember(category.tone) { categoryTone(category.tone) }
 
     Column(
         modifier = Modifier
@@ -80,14 +87,9 @@ fun CategoryDetailScreen(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(group.tone.bg)
+                    .background(tone.bg)
             ) {
-                Icon(
-                    group.icon,
-                    contentDescription = group.displayName,
-                    tint = group.tone.fg,
-                    modifier = Modifier.size(26.dp),
-                )
+                Text(category.emoji, fontSize = 26.sp)
             }
             Column {
                 Text(
@@ -98,7 +100,7 @@ fun CategoryDetailScreen(
                     letterSpacing = 0.8.sp,
                 )
                 Text(
-                    group.displayName,
+                    category.label,
                     fontSize = 32.sp,
                     fontFamily = SerifFamily,
                     color = TextPrimary,
@@ -137,21 +139,21 @@ fun CategoryDetailScreen(
             }
         }
 
-        // Trend chart — tinted to group's accent
+        // Trend chart — tinted to the category's accent
         TrendCard(
             trend = state.trend,
             totalLabel = "₹${"%,d".format(state.totalSpend)}",
             delta = 0f,                  // detail screen doesn't compute period delta
-            accent = group.tone.fg,
+            accent = tone.chart,
             eyebrow = "Daily — ${state.periodLabel}",
             modifier = Modifier.padding(horizontal = 24.dp),
         )
 
         Spacer(Modifier.height(20.dp))
 
-        // Sub-category list
+        // Transactions in this category for the range
         Text(
-            "Sub-categories",
+            "Transactions",
             fontSize = 14.sp,
             fontFamily = InterFamily,
             fontWeight = FontWeight.SemiBold,
@@ -160,24 +162,34 @@ fun CategoryDetailScreen(
         )
         Spacer(Modifier.height(12.dp))
 
-        Column(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(BgElev1)
-                .border(1.dp, BorderDefault, RoundedCornerShape(20.dp))
-        ) {
-            state.subCategories.forEachIndexed { i, sub ->
-                if (i > 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(BgElev3)
-                    )
+        if (state.transactions.isEmpty()) {
+            Text(
+                "No transactions this month",
+                fontSize = 13.sp,
+                fontFamily = InterFamily,
+                color = TextMuted,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(BgElev1)
+                    .border(1.dp, BorderDefault, RoundedCornerShape(20.dp))
+            ) {
+                state.transactions.forEachIndexed { i, tx ->
+                    if (i > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(BgElev3)
+                        )
+                    }
+                    TransactionRow(tx, tone.bg)
                 }
-                SubCategoryRow(sub, group.tone.fg, group.tone.bg)
             }
         }
 
@@ -214,64 +226,53 @@ private fun BackButton(onClick: () -> Unit) {
     }
 }
 
+private val TIME_FMT = DateTimeFormatter.ofPattern("d MMM · h:mm a")
+
 @Composable
-private fun SubCategoryRow(
-    sub: SubCategoryStat,
-    fgColor: androidx.compose.ui.graphics.Color,
-    bgColor: androidx.compose.ui.graphics.Color,
+private fun TransactionRow(
+    tx: Transaction,
+    discBg: androidx.compose.ui.graphics.Color,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(bgColor)
+                .background(discBg)
         ) {
-            Text(sub.category.emoji, fontSize = 16.sp)
+            Text(tx.category.emoji, fontSize = 16.sp)
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                sub.category.displayName,
+                tx.note.ifBlank { tx.category.label },
                 fontSize = 13.sp,
                 fontFamily = InterFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = TextPrimary,
+                maxLines = 1,
             )
-            Spacer(Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(BgElev4)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(sub.pct.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .background(fgColor, RoundedCornerShape(2.dp))
-                )
-            }
-        }
-        Column(horizontalAlignment = Alignment.End) {
+            Spacer(Modifier.height(2.dp))
             Text(
-                "₹${"%,d".format(sub.amount)}",
-                fontSize = 14.sp,
-                fontFamily = InterFamily,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-            )
-            Text(
-                "${(sub.pct * 100).toInt()}%",
+                tx.dateTime.format(TIME_FMT),
                 fontSize = 11.sp,
                 fontFamily = InterFamily,
                 color = TextMuted,
             )
         }
+        val isIncome = tx.type == TransactionType.INCOME
+        Text(
+            "${if (isIncome) "+" else "−"} ₹${"%,.0f".format(tx.amount)}",
+            fontSize = 13.sp,
+            fontFamily = InterFamily,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isIncome) Success else Danger,
+        )
     }
 }

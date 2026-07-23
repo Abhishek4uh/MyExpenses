@@ -323,7 +323,7 @@ private fun AllTransactionRow(
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = transaction.category.displayName,
+                text = transaction.category.label,
                 fontFamily = InterFamily,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,

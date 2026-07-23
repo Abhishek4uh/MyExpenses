@@ -14,44 +14,30 @@ enum class TransactionType {
 
 enum class EntrySource {
     MANUAL,   //User typed it in
-    VOICE,    //Parsed from speech
+    VOICE,    //Parsed from speech (reserved for future re-introduction)
     SMS       //Auto-read from bank SMS
 }
 
 // ─── Category ───────────────────────────────────────────────────────────────
 
-enum class ExpenseCategory(
-    val displayName: String,
-    val emoji: String,
-    val colorHex: String){
-    // ── Expense ──
-    RENT("Rent", "🏠", "#FF6B6B"),
-    COMMUTE("Commute", "🚇", "#4ECDC4"),
-    SMOG("Smog", "🌫️", "#7D8597"),
-    BREAKFAST("Breakfast", "🥐", "#FFB17A"),
-    LUNCH("Lunch", "🥪", "#88D982"),
-    DINNER("Dinner", "🍝", "#C97064"),
-    DINEIN("Dine In", "🍱", "#FFE66D"),
-    ONLINE_FOOD("Online Food", "📱", "#FF8C42"),
-    GROCERY("Grocery", "🛒", "#A8DADC"),
-    SHOPPING("Shopping", "🛍️", "#F4A261"),
-    UTILITIES("Utility", "🍳", "#D7BD7F"),
-    INSURANCE("Insurance", "🛡️", "#457B9D"),
-    HEALTHCARE("Healthcare", "💊", "#E63946"),
-    INVESTMENT("Investment", "📈", "#2DC653"),
-    PERSONALCARE("Personal Care", "🧴", "#B5838D"),
-    ENTERTAINMENT("Entertainment", "🎬", "#9B5DE5"),
-    MISCELLANEOUS("Miscellaneous", "📦", "#8D99AE"),
-
-    // ── Income ──
-    SALARY("Salary", "💼", "#06D6A0"),
-    FREELANCE("Freelance", "💻", "#118AB2"),
-    POCKET_MONEY("Pocket Money", "💵", "#F2B23A"),
-    DIVIDEND("Dividend", "💹", "#5BC0BE"),
-    CASHBACK("Cashback", "💳", "#FFD166"),
-    CREDIT_INTEREST("Credit Interest", "🏦", "#93B7BE"),
-    OTHER_INCOME("Other Income", "🎁", "#73D2DE")
-}
+/**
+ * A spending/income category. Room-backed and user-extensible — the 21
+ * defaults are seeded on first launch and custom ones are added from
+ * Settings ▸ Categories. Labels are stored and displayed in CAPS.
+ *
+ * [tone] is an OKLCH hue (0..360) that drives every tint of this category
+ * across the app (list glyphs, picker tiles, charts, drill-downs) so custom
+ * categories get consistent theming for free.
+ */
+data class Category(
+    val id: String,            // "food", "pocket_money", …
+    val label: String,         // "FOOD" — always CAPS
+    val emoji: String,         // "🍜"
+    val tone: Int,             // OKLCH hue 0..360
+    val type: TransactionType,
+    val isCustom: Boolean = false,  // user-created ⇒ deletable
+    val sortOrder: Int = 0,
+)
 
 // ─── Core Transaction Model ──────────────────────────────────────────────────
 
@@ -59,11 +45,14 @@ data class Transaction(
     val id: String = UUID.randomUUID().toString(),
     val amount: Double,
     val type: TransactionType,
-    val category: ExpenseCategory,
+    val category: Category,
     val note: String = "",
     val source: EntrySource = EntrySource.MANUAL,
     val dateTime: LocalDateTime = LocalDateTime.now(),
-    val isConfirmed: Boolean = true  // false = pending SMS confirm
+    val isConfirmed: Boolean = true,  // false = pending SMS confirm
+    // Raw SMS retained only for SMS-sourced rows → shown on the detail screen.
+    val smsBody: String? = null,
+    val sender: String? = null,
 )
 
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
@@ -76,7 +65,7 @@ data class DashboardStats(
 )
 
 data class CategoryBreakdown(
-    val category: ExpenseCategory,
+    val category: Category,
     val amount: Double,
     val percentage: Float,
     val transactionCount: Int
@@ -102,7 +91,7 @@ data class PendingSmsTransaction(
     val rawSmsBody: String,
     val parsedAmount: Double?,
     val parsedType: TransactionType?,
-    val suggestedCategory: ExpenseCategory?,
+    val suggestedCategoryId: String?,   // Category.id — resolved lazily
     val senderName: String,
     val receivedAt: LocalDateTime = LocalDateTime.now()
 )

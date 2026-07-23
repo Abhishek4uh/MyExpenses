@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.toColorInt
 import com.example.myexpenses.core.common.Transaction
 import com.example.myexpenses.core.common.TransactionType
 import com.example.myexpenses.core.ui.theme.AppColors
@@ -40,6 +39,7 @@ import com.example.myexpenses.core.ui.theme.TextMuted
 import com.example.myexpenses.core.ui.theme.TextPrimary
 import com.example.myexpenses.core.ui.theme.TextSecondary
 import com.example.myexpenses.core.ui.theme.TextTertiary
+import com.example.myexpenses.core.ui.theme.categoryTone
 import com.example.myexpenses.feature.export.presentation.CategoryAmount
 import com.example.myexpenses.feature.export.presentation.ExportReportState
 import com.example.myexpenses.feature.export.presentation.ReportTotals
@@ -221,7 +221,7 @@ private fun BreakdownSection(title: String, items: List<CategoryAmount>, tint: C
 
 @Composable
 private fun BreakdownRow(item: CategoryAmount, tint: Color) {
-    val swatch = remember(item.category) { Color(item.category.colorHex.toColorInt()) }
+    val swatch = remember(item.category.tone) { categoryTone(item.category.tone).chart }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -240,7 +240,7 @@ private fun BreakdownRow(item: CategoryAmount, tint: Color) {
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                item.category.displayName,
+                item.category.label,
                 fontFamily = InterFamily,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -317,7 +317,7 @@ private fun DayHeader(label: String) {
 @Composable
 private fun TransactionRow(tx: Transaction) {
     val isIncome = tx.type == TransactionType.INCOME
-    val swatch = remember(tx.category) { Color(tx.category.colorHex.toColorInt()) }
+    val swatch = remember(tx.category.tone) { categoryTone(tx.category.tone).chart }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -336,7 +336,7 @@ private fun TransactionRow(tx: Transaction) {
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                tx.category.displayName,
+                tx.category.label,
                 fontFamily = InterFamily,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,

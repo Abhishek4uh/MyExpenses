@@ -32,15 +32,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.TableRows
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,7 +94,13 @@ fun SettingsScreen(
     val context = LocalContext.current
     val haptic = rememberHaptic()
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
     val firstLetter = prefs.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    val categoryCountLabel = remember(categories) {
+        val expense = categories.count { it.type == com.example.myexpenses.core.common.TransactionType.EXPENSE }
+        val income = categories.size - expense
+        "$expense expense · $income income"
+    }
 
     // ── SMS permission state ─────────────────────────────────────────────────
     var showSmsRationale by remember { mutableStateOf(false) }
@@ -366,10 +371,10 @@ fun SettingsScreen(
                     },
                 ),
                 SettingsRow.Click(
-                    icon = Icons.Outlined.Mic,
-                    label = "Voice input",
-                    sub = "On-device speech recognition",
-                    onClick = { onNavigateToDetail("voice") },
+                    icon = Icons.Outlined.Tag,
+                    label = "Categories",
+                    sub = categoryCountLabel,
+                    onClick = { onNavigateToDetail("categories") },
                 ),
                 SettingsRow.Click(
                     icon = Icons.Outlined.Widgets,
@@ -387,10 +392,10 @@ fun SettingsScreen(
             title = "Data",
             items = listOf(
                 SettingsRow.Click(
-                    icon = Icons.Outlined.Tag,
-                    label = "Categories",
-                    sub = "11 default + 0 custom",
-                    onClick = { onNavigateToDetail("categories") },
+                    icon = Icons.Outlined.PieChart,
+                    label = "Category totals",
+                    sub = "Overall spend per category",
+                    onClick = { onNavigateToDetail("category_totals") },
                 ),
                 SettingsRow.Click(
                     icon = Icons.Rounded.PictureAsPdf,
@@ -398,14 +403,6 @@ fun SettingsScreen(
                     sub = "Weekly, Monthly & Yearly",
                     onClick = {
                         onNavigateToDetail("export_pdf")
-                    }
-                ),
-                SettingsRow.Click(
-                    icon = Icons.Rounded.TableRows,
-                    label = "Export CSV",
-                    sub = "All transactions",
-                    onClick = {
-                        onNavigateToDetail("export_csv")
                     }
                 ),
             )

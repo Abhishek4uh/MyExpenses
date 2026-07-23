@@ -48,7 +48,8 @@ import com.example.myexpenses.core.ui.theme.InterFamily
 import com.example.myexpenses.core.ui.theme.TextMuted
 import com.example.myexpenses.core.ui.theme.TextPrimary
 import com.example.myexpenses.core.ui.theme.TextTertiary
-import com.example.myexpenses.feature.analytics.presentation.GroupAmount
+import com.example.myexpenses.core.ui.theme.categoryTone
+import com.example.myexpenses.feature.analytics.presentation.CategoryAmount
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
@@ -57,11 +58,11 @@ import kotlin.math.sqrt
  *  - Donut centered at top (tappable slices → highlight + scroll to category)
  *  - Full category list below with: color dot | name | ₹amount | pct | mini bar
  *
- * Top 5 non-zero groups shown; the rest collapse into an "Others" row.
+ * Top 5 non-zero categories shown; the rest collapse into an "Others" row.
  */
 @Composable
 fun BreakdownCard(
-    breakdown: List<GroupAmount>,
+    breakdown: List<CategoryAmount>,
     isLoading: Boolean,
     onCategoryClick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -170,14 +171,14 @@ fun BreakdownCard(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     top5.forEachIndexed { i, entry ->
                         CategoryRow(
-                            color      = entry.group.tone.fg,
-                            name       = entry.group.displayName,
+                            color      = categoryTone(entry.category.tone).chart,
+                            name       = entry.category.label,
                             amount     = entry.amount,
                             pct        = entry.pct,
                             selected   = selectedIndex == i,
                             onClick    = {
                                 selectedIndex = if (selectedIndex == i) -1 else i
-                                onCategoryClick(entry.group.id)
+                                onCategoryClick(entry.category.id)
                             },
                         )
                     }
@@ -202,7 +203,7 @@ fun BreakdownCard(
 
 @Composable
 private fun DonutChart(
-    items: List<GroupAmount>,
+    items: List<CategoryAmount>,
     othersAmount: Long,
     othersColor: Color,
     total: Long,
@@ -226,7 +227,7 @@ private fun DonutChart(
     // Build arc list: top5 groups + optional others
     data class Arc(val color: Color, val pct: Float, val index: Int)
     val arcs = buildList {
-        items.forEachIndexed { i, g -> add(Arc(g.group.tone.fg, g.pct, i)) }
+        items.forEachIndexed { i, g -> add(Arc(categoryTone(g.category.tone).chart, g.pct, i)) }
         if (othersAmount > 0L && total > 0) {
             add(Arc(othersColor, othersAmount.toFloat() / total, -1))
         }

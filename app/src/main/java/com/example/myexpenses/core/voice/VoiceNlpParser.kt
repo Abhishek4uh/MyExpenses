@@ -1,15 +1,20 @@
 package com.example.myexpenses.core.voice
 
-import com.example.myexpenses.core.common.ExpenseCategory
 import com.example.myexpenses.core.common.TransactionType
 import java.time.LocalDateTime
 
 // ─── Parsed Result ────────────────────────────────────────────────────────────
 
+/**
+ * Pure parse output. [categoryId] is a [com.example.myexpenses.core.common.Category]
+ * id (e.g. "food", "salary") — kept as a String so this parser stays free of any
+ * Room/repository dependency and remains fully unit-testable. The caller resolves
+ * the id into a real Category via the CategoryRepository.
+ */
 data class ParsedVoiceIntent(
     val amount: Double?,
     val type: TransactionType?,
-    val category: ExpenseCategory?,
+    val categoryId: String?,
     val note: String?,
     val dateTime: LocalDateTime = LocalDateTime.now(),
     val confidence: Float  // 0f–1f; show edit UI if < 0.7
@@ -29,7 +34,7 @@ object VoiceNLPParser {
 
     // ── Income signals ────────────────────────────────────────────────────────
     private val INCOME_KEYWORDS = setOf(
-        "received", "got", "earned", "credited", "salary", "income","credit","receive",
+        "received", "got", "earned", "credited", "salary", "income", "credit", "receive",
         "payment received", "mila", "aaya"  // Hinglish
     )
 
@@ -39,80 +44,75 @@ object VoiceNLPParser {
         RegexOption.IGNORE_CASE
     )
 
-    // ── Category keyword map ──────────────────────────────────────────────────
-    private val CATEGORY_KEYWORDS: Map<ExpenseCategory, Set<String>> = mapOf(
-        ExpenseCategory.RENT to setOf("rent", "house rent", "pg", "accommodation", "kiraya"),
-        ExpenseCategory.COMMUTE to setOf(
+    // ── Category keyword map — keyed by default Category.id ────────────────────
+    // Values are seeded default ids (see DefaultCategories). The old redundant
+    // food buckets (breakfast/lunch/dinner/dine-in/online) all fold into "food".
+    private val CATEGORY_KEYWORDS: Map<String, Set<String>> = mapOf(
+        "rent" to setOf("rent", "house rent", "pg", "accommodation", "kiraya"),
+        "commute" to setOf(
             "commute", "travel", "metro", "bus", "auto", "cab", "uber",
             "ola", "petrol", "fuel", "train", "ticket", "transport"
         ),
-        ExpenseCategory.SMOG to setOf(
-            "smog", "puc", "pollution check", "pollution under control",
-            "emission test", "emission check"
+        "smoke" to setOf("smoke", "cigarette", "cigarettes", "tobacco", "vape"),
+        "food" to setOf(
+            "breakfast", "naashta", "nashta", "morning food",
+            "lunch", "tiffin", "midday meal",
+            "dinner", "supper", "raat ka khana",
+            "dine in", "dinein", "dine-in", "restaurant", "meal", "khana", "cafe", "diner",
+            "swiggy", "zomato", "online food", "delivery", "ordered food", "food"
         ),
-        ExpenseCategory.BREAKFAST to setOf(
-            "breakfast", "naashta", "nashta", "morning food"
-        ),
-        ExpenseCategory.LUNCH to setOf(
-            "lunch", "tiffin", "midday meal"
-        ),
-        ExpenseCategory.DINNER to setOf(
-            "dinner", "supper", "raat ka khana"
-        ),
-        ExpenseCategory.DINEIN to setOf(
-            "dine in", "dinein", "dine-in",
-            "restaurant", "meal", "khana", "cafe", "diner"
-        ),
-        ExpenseCategory.ONLINE_FOOD to setOf(
-            "swiggy", "zomato", "online food", "delivery", "order", "ordered food"
-        ),
-        ExpenseCategory.GROCERY to setOf(
+        "grocery" to setOf(
             "grocery", "groceries", "vegetables", "sabzi", "kirana",
             "bigbasket", "blinkit", "zepto", "grofers", "supermarket"
         ),
-        ExpenseCategory.SHOPPING to setOf(
+        "shopping" to setOf(
             "shopping", "clothes", "kapde", "fashion", "amazon order",
             "flipkart", "myntra", "ajio", "shoes", "accessories"
         ),
-        ExpenseCategory.UTILITIES to setOf(
-            // Home goods / utensils / small appliances — not recurring bills.
-            "utility", "utensil", "utensils", "appliance", "appliances",
-            "kadhai", "tawa", "cooker", "pressure cooker", "mixer", "blender",
-            "iron", "fan", "kettle", "toaster", "kitchenware", "kitchen",
-            "glass", "glasses", "plate", "plates", "bowl", "cutlery",
-            "home goods", "household"
+        "utilities" to setOf(
+            "utility", "utilities", "electricity", "water bill", "gas bill",
+            "wifi", "broadband", "recharge", "mobile bill", "dth", "bill",
+            "utensil", "utensils", "appliance", "appliances", "household"
         ),
-        ExpenseCategory.INSURANCE to setOf(
+        "insurance" to setOf(
             "insurance", "policy", "premium", "lic", "health insurance", "term plan"
         ),
-        ExpenseCategory.HEALTHCARE to setOf(
+        "healthcare" to setOf(
             "medicine", "doctor", "hospital", "pharmacy", "medical",
             "health", "clinic", "dava", "dawai", "checkup"
         ),
-        ExpenseCategory.INVESTMENT to setOf(
-            "investment", "invest", "saving", "savings", "emi", "loan",
+        "investment" to setOf(
+            "investment", "invest", "saving", "savings",
             "mutual fund", "sip", "fd", "bachat", "stocks", "shares", "ppf"
         ),
-        ExpenseCategory.PERSONALCARE to setOf(
+        "emis" to setOf("emi", "emis", "loan", "installment", "instalment", "repayment"),
+        "personal_care" to setOf(
             "salon", "haircut", "grooming", "spa", "beauty",
             "personal", "personal care", "hygiene", "skincare"
         ),
-        ExpenseCategory.ENTERTAINMENT to setOf(
+        "entertainment" to setOf(
             "movie", "netflix", "spotify", "amazon prime", "hotstar",
             "concert", "game", "entertainment", "outing", "party",
             "subscription", "ott"
         ),
-        ExpenseCategory.SALARY to setOf("salary", "stipend", "paycheck", "tanchha"),
-        ExpenseCategory.FREELANCE to setOf("freelance", "project payment", "client payment"),
-        ExpenseCategory.POCKET_MONEY to setOf("pocket money", "pocketmoney", "kharcha", "allowance"),
-        ExpenseCategory.DIVIDEND to setOf("dividend", "dividends", "stock payout", "mutual fund payout"),
-        ExpenseCategory.CASHBACK to setOf("cashback", "cash back", "reward credit"),
-        ExpenseCategory.CREDIT_INTEREST to setOf(
+        // Income
+        "salary" to setOf("salary", "stipend", "paycheck", "tankha"),
+        "freelance" to setOf("freelance", "project payment", "client payment"),
+        "pocket_money" to setOf("pocket money", "pocketmoney", "allowance"),
+        "dividend" to setOf("dividend", "dividends", "stock payout", "mutual fund payout"),
+        "cashback" to setOf("cashback", "cash back", "reward credit"),
+        "credit_interest" to setOf(
             "credit interest", "savings interest", "interest credited",
             "fd interest", "fixed deposit interest"
         ),
-        ExpenseCategory.OTHER_INCOME to setOf("refund", "bonus", "gift"),
-        ExpenseCategory.MISCELLANEOUS to setOf("misc", "other", "random", "sundry")
+        "other_income" to setOf("refund", "bonus", "gift"),
+        "misc" to setOf("misc", "other", "random", "sundry")
+    )
+
+    /** Category ids that imply INCOME when the utterance has no explicit signal. */
+    private val INCOME_CATEGORY_IDS = setOf(
+        "salary", "freelance", "pocket_money", "dividend",
+        "cashback", "credit_interest", "other_income",
     )
 
     // ── Date resolution ───────────────────────────────────────────────────────
@@ -142,15 +142,15 @@ object VoiceNLPParser {
 
         val amount = extractAmount(input)
         val type = extractType(input)
-        val category = extractCategory(input)
+        val categoryId = extractCategoryId(input)
         val dateTime = extractDateTime(input)
 
-        val confidence = listOf(amount, type, category).count { it != null } / 3f
+        val confidence = listOf(amount, type, categoryId).count { it != null } / 3f
 
         return ParsedVoiceIntent(
             amount = amount,
-            type = type ?: defaultTypeForCategory(category),
-            category = category ?: ExpenseCategory.MISCELLANEOUS,
+            type = type ?: defaultTypeForCategory(categoryId),
+            categoryId = categoryId ?: "misc",
             note = buildNote(input),
             dateTime = dateTime,
             confidence = confidence
@@ -193,27 +193,19 @@ object VoiceNLPParser {
         else -> null
     }
 
-    private fun defaultTypeForCategory(category: ExpenseCategory?): TransactionType =
-        when (category) {
-            ExpenseCategory.SALARY,
-            ExpenseCategory.FREELANCE,
-            ExpenseCategory.POCKET_MONEY,
-            ExpenseCategory.DIVIDEND,
-            ExpenseCategory.CASHBACK,
-            ExpenseCategory.CREDIT_INTEREST,
-            ExpenseCategory.OTHER_INCOME -> TransactionType.INCOME
-            else -> TransactionType.EXPENSE
-        }
+    private fun defaultTypeForCategory(categoryId: String?): TransactionType =
+        if (categoryId in INCOME_CATEGORY_IDS) TransactionType.INCOME
+        else TransactionType.EXPENSE
 
-    private fun extractCategory(input: String): ExpenseCategory? {
-        var bestMatch: ExpenseCategory? = null
+    private fun extractCategoryId(input: String): String? {
+        var bestMatch: String? = null
         var bestScore = 0
 
-        CATEGORY_KEYWORDS.forEach { (category, keywords) ->
+        CATEGORY_KEYWORDS.forEach { (categoryId, keywords) ->
             val score = keywords.count { keyword -> input.contains(keyword) }
             if (score > bestScore) {
                 bestScore = score
-                bestMatch = category
+                bestMatch = categoryId
             }
         }
 

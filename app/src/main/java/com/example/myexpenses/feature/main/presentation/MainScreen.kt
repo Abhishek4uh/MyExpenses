@@ -28,7 +28,7 @@ import com.example.myexpenses.core.ui.theme.BgBase
  * makes the BottomBar disappear structurally (no show/hide hacks needed).
  */
 @Composable
-fun MainScreen(rootNavController: NavHostController) {
+fun MainScreen(rootNavController: NavHostController){
 
     val innerNavController = rememberNavController()
 
@@ -91,13 +91,16 @@ private fun InnerNavHost(
                 // don't end up with two implementations to keep in sync.
                 rootNavController.navigateToDetail(TopLevel.SettingsDetail.createRoute("profile"))
             },
+            onNavigateToPendingSms = {
+                rootNavController.navigateToDetail(TopLevel.PendingSms.route)
+            },
         )
 
         analyticsTabGraph(
             innerNavController = innerNavController,
             onNavigateToCategoryDetail = { groupId ->
                 rootNavController.navigateToDetail(TopLevel.CategoryDetail.createRoute(groupId))
-            },
+            }
         )
 
         settingsTabGraph(

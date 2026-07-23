@@ -4,9 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import com.example.myexpenses.core.common.EntrySource
-import com.example.myexpenses.core.common.ExpenseCategory
-import com.example.myexpenses.core.common.Transaction
 import com.example.myexpenses.core.common.TransactionType
 import com.example.myexpenses.core.data.PreferencesRepository
 import com.example.myexpenses.core.data.TransactionRepository
@@ -63,23 +60,21 @@ class SmsReceiver : BroadcastReceiver() {
                         Timber.tag(TAG).d("Skipped (no pattern match) from=$sender")
                         return@forEach
                     }
-                    val amount = parsed.parsedAmount ?: return@forEach
+                    parsed.parsedAmount ?: return@forEach
                     Timber.tag(TAG)
-                        .d("Inserting txn amount=$amount type=${parsed.parsedType} from=$sender")
+                        .d("Staging pending SMS amount=${parsed.parsedAmount} from=$sender")
 
                     val dateTime = LocalDateTime.ofInstant(
                         java.time.Instant.ofEpochMilli(sms.timestampMillis),
                         java.time.ZoneId.systemDefault(),
                     )
-                    repository.insertTransaction(
-                        Transaction(
-                            amount = amount,
-                            type = parsed.parsedType ?: TransactionType.EXPENSE,
-                            category = parsed.suggestedCategory ?: ExpenseCategory.MISCELLANEOUS,
-                            note = sender,
-                            source = EntrySource.SMS,
-                            dateTime = dateTime,
-                            isConfirmed = true
+                    // Land in the staging inbox — nothing hits the ledger until
+                    // the user accepts it. Stable id (shared with the inbox scan)
+                    // dedups re-delivery and re-scan.
+                    repository.insertPendingSmsTransaction(
+                        parsed.copy(
+                            id = pendingSmsId(sms.timestampMillis, sender),
+                            receivedAt = dateTime,
                         )
                     )
                 }
@@ -162,15 +157,17 @@ object SmsBankingParser {
     // OTP detection — most banks send "OTP is 123456" type messages we must skip
     private val OTP_PATTERN = Regex("""\b(otp|one\s*time\s*password|verification\s*code)\b""", RegexOption.IGNORE_CASE)
 
+    // Merchant keyword → default Category.id. Values are seeded default ids
+    // (see DefaultCategories) so a fresh install always resolves them.
     private val MERCHANT_CATEGORY_MAP = mapOf(
-        setOf("swiggy", "zomato", "dunzo") to ExpenseCategory.ONLINE_FOOD,
-        setOf("uber", "ola", "rapido", "metro", "irctc", "redbus") to ExpenseCategory.COMMUTE,
-        setOf("netflix", "spotify", "amazon prime", "hotstar", "bookmyshow", "prime video") to ExpenseCategory.ENTERTAINMENT,
-        setOf("hospital", "pharmacy", "medplus", "apollo", "1mg", "netmeds") to ExpenseCategory.HEALTHCARE,
-        setOf("salary", "payroll", "stipend") to ExpenseCategory.SALARY,
-        setOf("grocery", "groceries", "bigbasket", "blinkit", "zepto", "grofers", "dmart") to ExpenseCategory.GROCERY,
-        setOf("amazon", "flipkart", "myntra", "ajio", "meesho", "nykaa") to ExpenseCategory.SHOPPING,
-        setOf("zerodha", "groww", "kuvera", "upstox", "mutual fund", "sip") to ExpenseCategory.INVESTMENT
+        setOf("swiggy", "zomato", "dunzo", "restaurant", "cafe", "eatery") to "food",
+        setOf("uber", "ola", "rapido", "metro", "irctc", "redbus") to "commute",
+        setOf("netflix", "spotify", "amazon prime", "hotstar", "bookmyshow", "prime video") to "entertainment",
+        setOf("hospital", "pharmacy", "medplus", "apollo", "1mg", "netmeds") to "healthcare",
+        setOf("salary", "payroll", "stipend") to "salary",
+        setOf("grocery", "groceries", "bigbasket", "blinkit", "zepto", "grofers", "dmart") to "grocery",
+        setOf("amazon", "flipkart", "myntra", "ajio", "meesho", "nykaa") to "shopping",
+        setOf("zerodha", "groww", "kuvera", "upstox", "mutual fund", "sip") to "investment",
     )
 
     // Promotional / spam / phishing keywords — any presence disqualifies the
@@ -248,22 +245,24 @@ object SmsBankingParser {
         if (!hasDebit) return null                 // skip non-transactional SMS
 
         val type = TransactionType.EXPENSE
-        val suggestedCategory = guessCategory(lower, type)
 
         return com.example.myexpenses.core.common.PendingSmsTransaction(
             rawSmsBody = body,
             parsedAmount = amount,
             parsedType = type,
-            suggestedCategory = suggestedCategory,
+            suggestedCategoryId = guessCategoryId(lower),
             senderName = sender
         )
     }
 
-    private fun guessCategory(body: String, type: TransactionType): ExpenseCategory {
+    // Returns null when no merchant keyword matches, so the staged item shows
+    // as "needs category / MAP" in the pending inbox instead of silently
+    // defaulting to MISCELLANEOUS.
+    private fun guessCategoryId(body: String): String? {
         // Currently only EXPENSE flows through — income detection is deferred.
-        MERCHANT_CATEGORY_MAP.forEach { (keywords, category) ->
-            if (keywords.any { body.contains(it) }) return category
+        MERCHANT_CATEGORY_MAP.forEach { (keywords, categoryId) ->
+            if (keywords.any { body.contains(it) }) return categoryId
         }
-        return ExpenseCategory.MISCELLANEOUS
+        return null
     }
 }

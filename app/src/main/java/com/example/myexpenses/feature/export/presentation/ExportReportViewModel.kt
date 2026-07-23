@@ -2,7 +2,7 @@ package com.example.myexpenses.feature.export.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.myexpenses.core.common.ExpenseCategory
+import com.example.myexpenses.core.common.Category
 import com.example.myexpenses.core.common.Transaction
 import com.example.myexpenses.core.common.TransactionType
 import com.example.myexpenses.core.data.PreferencesRepository
@@ -20,11 +20,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 
-/** Per-category breakdown row for the report (replaces analytics' GroupAmount,
- *  which rolls categories up to 6 groups — for the export we want every
- *  individual category visible). */
+/** Per-category breakdown row for the report — every individual category
+ *  visible, sorted by amount. */
 data class CategoryAmount(
-    val category: ExpenseCategory,
+    val category: Category,
     val amount: Double,
     val pct: Float,           // 0..1 of section total
     val transactionCount: Int,

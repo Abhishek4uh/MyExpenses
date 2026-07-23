@@ -1,6 +1,7 @@
 package com.example.myexpenses.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import kotlin.math.pow
 
 // ─── Surface scale ─────────────────────────────────────────
 val BgBase    = Color(0xFF0A0A0A)
@@ -34,21 +35,51 @@ object Accents {
 val Success = Color(0xFF3BC97A)
 val Danger  = Color(0xFFF08877)
 
-// ─── Category tones (bg = dark hue, fg = light hue) ─────────
-data class CategoryTone(val bg: Color, val fg: Color)
+// ─── Category tones — derived from an OKLCH hue (0..360) ────
+//
+// Every category (default or user-created) carries a single `tone` hue; all
+// of its tints are computed from it so new categories are consistently
+// themed with zero per-category color tables.
+//
+//   bg    oklch(0.30 0.09 h) — glyph disc / hero backgrounds
+//   fg    oklch(0.85 0.12 h) — labels, legends, bar fills
+//   chart oklch(0.72 0.16 h) — donut segments, trend lines
 
-object CategoryTones {
-    val Rent          = CategoryTone(Color(0xFF1B2C36), Color(0xFF7FBED7))
-    val Commute       = CategoryTone(Color(0xFF2D2A1F), Color(0xFFD7B97F))
-    val Food          = CategoryTone(Color(0xFF332620), Color(0xFFE0A78A))
-    val OnlineFood    = CategoryTone(Color(0xFF362320), Color(0xFFE39B85))
-    val Utilities     = CategoryTone(Color(0xFF2D2B1B), Color(0xFFD7BD7F))
-    val Insurance     = CategoryTone(Color(0xFF1F2A36), Color(0xFF8FB6D8))
-    val Healthcare    = CategoryTone(Color(0xFF362020), Color(0xFFE38585))
-    val Saving        = CategoryTone(Color(0xFF1F302A), Color(0xFF7FD7BD))
-    val Personal      = CategoryTone(Color(0xFF36202F), Color(0xFFE385C2))
-    val Entertainment = CategoryTone(Color(0xFF2A203A), Color(0xFFB58FE3))
-    val Misc          = CategoryTone(Color(0xFF22262E), Color(0xFFA1B0C8))
+data class CategoryTone(val bg: Color, val fg: Color, val chart: Color)
+
+fun categoryTone(hue: Int): CategoryTone = CategoryTone(
+    bg    = oklch(0.30f, 0.09f, hue.toFloat()),
+    fg    = oklch(0.85f, 0.12f, hue.toFloat()),
+    chart = oklch(0.72f, 0.16f, hue.toFloat()),
+)
+
+/**
+ * OKLCH → sRGB. Standard OKLab transform (Björn Ottosson); out-of-gamut
+ * channels are clamped, which is fine at the lightness/chroma pairs we use.
+ */
+fun oklch(l: Float, c: Float, hDeg: Float): Color {
+    val hRad = Math.toRadians(hDeg.toDouble())
+    val a = (c * kotlin.math.cos(hRad)).toFloat()
+    val b = (c * kotlin.math.sin(hRad)).toFloat()
+
+    val l1 = l + 0.3963377774f * a + 0.2158037573f * b
+    val m1 = l - 0.1055613458f * a - 0.0638541728f * b
+    val s1 = l - 0.0894841775f * a - 1.2914855480f * b
+
+    val l3 = l1 * l1 * l1
+    val m3 = m1 * m1 * m1
+    val s3 = s1 * s1 * s1
+
+    val rLin = +4.0767416621f * l3 - 3.3077115913f * m3 + 0.2309699292f * s3
+    val gLin = -1.2684380046f * l3 + 2.6097574011f * m3 - 0.3413193965f * s3
+    val bLin = -0.0041960863f * l3 - 0.7034186147f * m3 + 1.7076147010f * s3
+
+    fun toSrgb(x: Float): Float {
+        val v = x.coerceIn(0f, 1f)
+        return if (v <= 0.0031308f) v * 12.92f
+        else 1.055f * v.toDouble().pow(1.0 / 2.4).toFloat() - 0.055f
+    }
+    return Color(toSrgb(rLin), toSrgb(gLin), toSrgb(bLin))
 }
 
 // ─── AppColors — backward-compat wrapper ────────────────────
@@ -72,8 +103,8 @@ object AppColors {
     val Divider          = BorderSubtle
     val ChartColors = listOf(
         Accents.Amber, Success, Accents.Violet, Accents.Cyan, Accents.Pink,
-        CategoryTones.Rent.fg, CategoryTones.Food.fg, CategoryTones.Utilities.fg,
-        CategoryTones.Healthcare.fg, CategoryTones.Entertainment.fg,
-        CategoryTones.Personal.fg, CategoryTones.Misc.fg,
+        categoryTone(200).fg, categoryTone(25).fg, categoryTone(80).fg,
+        categoryTone(0).fg, categoryTone(280).fg,
+        categoryTone(300).fg, categoryTone(250).fg,
     )
 }

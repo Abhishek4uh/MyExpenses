@@ -91,12 +91,18 @@ sealed interface TopLevel : NavRoute {
         val deepLink = "${DEEP_LINK_BASE}home/all"
     }
 
-    /** Drill-down from the Insights breakdown card into a single category group. */
-    data object CategoryDetail : TopLevel {
-        override val route = "analytics/category/{${Args.GROUP_ID}}"
-        val deepLink = "${DEEP_LINK_BASE}analytics/category/{${Args.GROUP_ID}}"
+    /** Pending-SMS staging inbox, opened from the badged Home top-bar icon. */
+    data object PendingSms : TopLevel {
+        override val route = "home/pending-sms"
+        val deepLink = "${DEEP_LINK_BASE}home/pending-sms"
+    }
 
-        fun createRoute(groupId: String) = "analytics/category/$groupId"
+    /** Drill-down from the Insights breakdown card into a single category. */
+    data object CategoryDetail : TopLevel {
+        override val route = "analytics/category/{${Args.CATEGORY_ID}}"
+        val deepLink = "${DEEP_LINK_BASE}analytics/category/{${Args.CATEGORY_ID}}"
+
+        fun createRoute(categoryId: String) = "analytics/category/$categoryId"
     }
 
     data object SettingsDetail : TopLevel {
@@ -151,7 +157,7 @@ sealed interface Tab : NavRoute {
 object Args {
     const val TRANSACTION_ID = "transactionId"
     const val SETTINGS_KEY   = "settingsKey"
-    const val GROUP_ID       = "groupId"
+    const val CATEGORY_ID    = "categoryId"
 }
 
 // ─── Bottom Nav Items ─────────────────────────────────────────────────────────
